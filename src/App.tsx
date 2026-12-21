@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { toBlob, toPng } from 'html-to-image'
 
 /* ================= Types ================= */
@@ -44,6 +44,15 @@ const PAGES = ['home','about','services','service','pricing','price','plans','co
 const has = (re: RegExp, t: string) => re.test(t)
 const find = (re: RegExp, t: string) => (t.match(re) || [''])[0]
 const money = (t: string) => find(/[$₹€£]\s?[\d,]+(?:\.\d+)?[kK]?(?:\s?(?:usd|inr|rs\.?|lakh|dollars?))?/i, t)
+
+/* Minimum-detail gate: one letter / a few stray words are NOT a client brief.
+   Analysis only runs on a real message (a sentence or two about the site). */
+function isUsableRequest(text: string): boolean {
+  const words = text.trim().split(/\s+/).filter(Boolean)
+  const meaningful = words.filter((w) => w.replace(/[^A-Za-z]/g, '').length >= 3)
+  return text.trim().length >= 40 && words.length >= 8 && meaningful.length >= 5
+}
+const TOO_SHORT_MSG = 'That is too little to analyse — the preview would be guessing. Paste the client\'s actual message: what the site is for, a few pages or features, and budget or timeline if they mentioned them.'
 
 function detectBrand(req: string): string {
   const lead = req.match(/(?:named|brand|called|agency|studio|site|for|from|by|our)\s+['"]?([A-Z][A-Za-z0-9&]*(?:\s+[A-Z][A-Za-z0-9&]*)?)/)
@@ -574,6 +583,7 @@ export default function App() {
   const [link, setLink] = useState('')
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState('')
+  const [inputError, setInputError] = useState('')
 
   const applyTheme = (id: string) => { setTheme(id); try { localStorage.setItem('br_theme', id) } catch { /* ignore */ } }
 
@@ -582,6 +592,8 @@ export default function App() {
   const runAnalysis = (withAnswers = false) => {
     const combined = withAnswers && answers.trim() ? request + '\n' + answers : request
     if (!combined.trim()) return
+    if (!isUsableRequest(combined)) { setInputError(TOO_SHORT_MSG); setBrief(null); return }
+    setInputError('')
     setLoading(true)
     setTimeout(() => {
       setBrief(analyze(combined, refs.length || (link ? 1 : 0), imageHint || linkHint))
@@ -703,6 +715,11 @@ export default function App() {
       return <span key={i}>{tok}</span>
     })
 
+  /* If the text drops below a real brief, clear any stale generated output */
+  useEffect(() => {
+    if (brief && !isUsableRequest(request)) setBrief(null)
+  }, [request, brief])
+
   const counts = brief
     ? { confirmed: brief.dims.filter((d) => d.status === 'confirmed').length, unclear: brief.dims.filter((d) => d.status === 'unclear').length, missing: brief.dims.filter((d) => d.status === 'missing').length }
     : { confirmed: 0, unclear: 0, missing: 0 }
@@ -817,10 +834,18 @@ export default function App() {
               style={{ borderColor: 'var(--line)', color: 'var(--ink)', caretColor: 'var(--accent)' }}
               rows={5}
               placeholder={'Paste the client\'s raw request from email, WhatsApp or Slack…\nTip: try a restaurant menu, SaaS dashboard, editorial blog or portfolio request.'}
-              value={request} onChange={(e) => setRequest(e.target.value)} aria-label="Paste the project request"
+              value={request} onChange={(e) => { setRequest(e.target.value); if (inputError) setInputError('') }} aria-label="Paste the project request"
             />
+            {request.trim() && !isUsableRequest(request) && (
+              <p className="mt-2 text-xs font-medium" role="status" style={{ color: '#e11d48' }}>
+                Add a bit more detail before analysing — at least a sentence or two about the website (what it is, pages/features, budget or timeline).
+              </p>
+            )}
+            {inputError && (
+              <p className="mt-2 rounded-xl border px-3 py-2 text-xs font-semibold" role="alert" style={{ borderColor: 'rgba(244,63,94,.4)', background: 'rgba(244,63,94,.1)', color: '#be123c' }}>{inputError}</p>
+            )}
 
-            {/* Demo samples — one click loads + generates a different preview archetype */}
+            {/* Demo samples — one click pastes the prompt only; analysis waits for Generate */}
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--muted)' }}>Judge demos:</span>
               {SAMPLES.map((s) => (
@@ -869,12 +894,12 @@ export default function App() {
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <button onClick={() => runAnalysis(false)} disabled={loading || !request.trim()}
+              <button onClick={() => runAnalysis(false)} disabled={loading || !isUsableRequest(request)} title={isUsableRequest(request) ? undefined : 'Paste a fuller client message first — at least a sentence or two'}
                 className="btn-primary flex items-center gap-2 rounded-full px-6 py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:opacity-50">
                 {loading ? 'X-raying…' : <><CheckIcon /> Generate Brief</>}
               </button>
               {brief && (
-                <button onClick={() => runAnalysis(true)} disabled={loading || !answers.trim()}
+                <button onClick={() => runAnalysis(true)} disabled={loading || !answers.trim() || !isUsableRequest(request + ' ' + answers)}
                   className="flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-bold disabled:opacity-50" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }} title="Re-analyse combining the original request and the client answers">
                   <Icon d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114.5-3M20 15a8 8 0 01-14.5 3" /> Rebuild from answers
                 </button>
