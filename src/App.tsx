@@ -1,0 +1,1396 @@
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { toBlob, toPng } from 'html-to-image'
+
+/* ================= Types ================= */
+interface DimCheck { key: string; label: string; status: 'confirmed' | 'unclear' | 'missing'; evidence?: string; question: string; priority: number }
+
+type Archetype = 'saas' | 'editorial' | 'portfolio' | 'shop' | 'menu' | 'corporate' | 'booking' | 'learn' | 'landing'
+interface PreviewModel {
+  siteName: string; archetype: Archetype; variant: number; theme: 'light' | 'dark'; accentName: string; nav: string[]
+  heroTitle: string; heroSub: string; tagline: string
+  sections: { title: string; desc: string; price?: string; hue: string; badge?: string }[]
+  ctaLabel: string; marquee: boolean
+}
+interface RefItem { id: string; name: string; type: 'image' | 'link'; data: string }
+interface Brief {
+  originalRequest: string; dims: DimCheck[]; vagueWords: string[]
+  typoWords: { word: string; fix: string }[]; questions: string[]
+  clientMessage: string; correctedPrompt: string; score: number; preview: PreviewModel
+}
+
+/* ================= Dictionaries ================= */
+const COLORS = ['red','crimson','maroon','orange','amber','yellow','gold','green','emerald','mint','teal','cyan','sky','blue','navy','indigo','violet','purple','lavender','pink','rose','magenta','brown','beige','cream','white','black','grey','gray','silver','dark','light']
+const VAGUE = ['modern','clean','simple','quickly','quick','soon','asap','urgent','fast','few','some','maybe','probably','nice','good','great','premium','professional','elegant','sleek','attractive','beautiful','stunning','amazing','interactive','engaging','smooth','dynamic','user-friendly','user friendly','intuitive','seamless','robust','scalable','affordable','cheap','flexible','later','eventually','sometime','etc','stuff','things','ish']
+const TYPO_MAP: Record<string, string> = {
+  teh:'the', recieve:'receive', seperate:'separate', occured:'occurred', adress:'address', enviroment:'environment',
+  goverment:'government', tommorow:'tomorrow', webaite:'website', wbsite:'website', desgin:'design', desing:'design',
+  modren:'modern', priceing:'pricing', calendr:'calendar', funtionality:'functionality', formt:'format', langauge:'language',
+  platfrom:'platform', databse:'database', funtion:'function', amout:'amount', qestion:'question', experince:'experience',
+  requirment:'requirement', delivarable:'deliverable', conect:'connect', moblie:'mobile', resposive:'responsive',
+}
+const FOOD = ['pizza','burger','pasta','sushi','tacos','salad','cake','coffee','tea','biryani','sandwich','noodles','dessert','ice cream','fries','steak','curry','wrap','muffin','croissant']
+const SHOPITEMS = ['shoes','shirt','dress','watch','bag','hat','jacket','sunglasses','perfume','headphones','lamp','chair','vase','candle']
+const FEATURES = ['login','sign up','signup','dashboard','admin','search','filter','cart','checkout','booking','calendar','payment','chat','map','form','newsletter','blog','gallery','portfolio','download','upload','profile','settings','notification','review','rating','wishlist','coupon']
+const PAGES = ['home','about','services','service','pricing','price','plans','contact','team','blog','faq','careers','gallery','portfolio','menu','shop','product','products','checkout','cart','login','signup','dashboard','booking','testimonials','reviews','features','solutions','resources','docs','support','legal','privacy','terms']
+/* ================= Helpers ================= */
+const has = (re: RegExp, t: string) => re.test(t)
+const find = (re: RegExp, t: string) => (t.match(re) || [''])[0]
+const money = (t: string) => find(/[$₹€£]\s?[\d,]+(?:\.\d+)?[kK]?(?:\s?(?:usd|inr|rs\.?|lakh|dollars?))?/i, t)
+
+function detectBrand(req: string): string {
+  const lead = req.match(/(?:named|brand|called|agency|studio|site|for|from|by|our)\s+['"]?([A-Z][A-Za-z0-9&]*(?:\s+[A-Z][A-Za-z0-9&]*)?)/)
+  if (lead) return lead[1].replace(/\s+(of|the|and|with|page|site|app|web|website)\s*$/i, '').trim()
+  const caps = req.match(/[A-Z][a-z0-9]*(?:\s+[A-Z][a-z0-9]*){0,2}/)
+  const stop = /^(Build|Make|Create|Need|Launch|Add|Design|Host|Include|Ensure|Provide|Budget|The|A|An|Some|Maybe|Our|We|I|You)$/i
+  if (caps && !stop.test(caps[0].split(/\s/)[0])) return caps[0]
+  return 'Your Brand'
+}
+
+/* ================= Generative preview (6 archetypes) ================= */
+function buildPreview(req: string): PreviewModel {
+  const low = req.toLowerCase()
+  const brand = detectBrand(req)
+  let archetype: Archetype = 'corporate'
+  if (/menu|restaurant|cafe|café|bakery|food|dining|kitchen|bistro|pizza|burger/.test(low)) archetype = 'menu'
+  else if (/shop|store|ecommerce|e-commerce|product|cart|buy|sell|boutique|catalog/.test(low)) archetype = 'shop'
+  else if (/saas|dashboard|analytics|platform|software|metrics|crm|admin panel|web app/.test(low)) archetype = 'saas'
+  else if (/editorial|blog|magazine|article|story|news|journal|podcast/.test(low)) archetype = 'editorial'
+  else if (/portfolio|creative|agency|designer|photog|showcase|studio|artist/.test(low)) archetype = 'portfolio'
+  else if (/salon|spa|clinic|gym|fitness|appointment|booking|book a|yoga|dentist|consultation|barber/.test(low)) archetype = 'booking'
+  else if (/course|e-learning|elearning|academy|coaching|tutor|lesson|curriculum|training programme|training program/.test(low)) archetype = 'learn'
+  else if (/landing page|waitlist|coming soon|product launch|launch page|preorder|beta signup|early access/.test(low)) archetype = 'landing'
+
+  const theme: 'light' | 'dark' = /dark mode|black|noir|midnight|dark theme/.test(low) ? 'dark' : 'light'
+  let accentName = 'Your accent'
+  const hex = find(/#[0-9a-f]{3,8}\b/i, req)
+  const colorHit = COLORS.find((c) => new RegExp('\\b' + c + '\\b', 'i').test(low))
+  if (hex) accentName = hex; else if (colorHit) accentName = colorHit
+  const marquee = /marquee|ticker|scrolling text|infinite scroll/.test(low) || archetype === 'portfolio' || archetype === 'shop'
+
+  let nav = ['Home', 'About', 'Services', 'Contact']
+  let heroTitle = `Welcome to ${brand}`
+  let heroSub = 'A clear starting point, built only from what you have shared.'
+  let tagline = 'START HERE'
+  let ctaLabel = 'Get started'
+  let sections: PreviewModel['sections'] = [
+    { title: 'What we do', desc: 'Services confirmed in your brief.', hue: 'linear-gradient(135deg,#f59e0b,#ef4444)' },
+    { title: 'Why choose us', desc: 'Proof points and social trust.', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)' },
+  ]
+  if (archetype === 'saas') {
+    nav = ['Overview', 'Analytics', 'Reports', 'Settings']
+    heroTitle = `Accelerate decisions with ${brand}`
+    heroSub = has(/real.?time/i, low) ? 'Live metrics streaming in real time, no refresh needed.' : 'Real-time intelligence for growing teams.'
+    tagline = 'PLATFORM — LIVE PREVIEW'; ctaLabel = 'Start free trial'
+    sections = [
+      { title: 'Instant Metrics', desc: 'Sub-second queries across events.', hue: 'linear-gradient(135deg,#10b981,#059669)', badge: 'LIVE' },
+      { title: 'Team Sync', desc: 'Roles, seats and audit logs.', hue: 'linear-gradient(135deg,#6366f1,#8b5cf6)', badge: 'SECURE' },
+      { title: 'Automations', desc: 'Alerts when thresholds are crossed.', hue: 'linear-gradient(135deg,#f59e0b,#f97316)', badge: 'API' },
+    ]
+  } else if (archetype === 'editorial') {
+    nav = ['Stories', 'Opinion', 'Culture', 'Subscribe']
+    heroTitle = `The Journal of ${brand}`
+    heroSub = 'Long-form stories, interviews and field notes.'
+    tagline = 'FEATURED ESSAY'; ctaLabel = 'Read the latest'
+    sections = [
+      { title: 'The Architecture of Silence', desc: 'Why whitespace is the hardest tool in design.', hue: 'linear-gradient(135deg,#a8a29e,#78716c)' },
+      { title: 'Complexity vs Clarity', desc: 'Refactoring a decade of software debt.', hue: 'linear-gradient(135deg,#d6d3d1,#a8a29e)' },
+    ]
+  } else if (archetype === 'portfolio') {
+    nav = ['Work', 'Studio', 'Clients', 'Contact']
+    heroTitle = `${brand} — selected work`
+    heroSub = 'An award-led practice for brands that want to be seen, not just visited.'
+    tagline = 'AVAILABLE FOR COMMISSIONS'; ctaLabel = 'View the work'
+    sections = [
+      { title: 'Kinetic Identity', desc: 'Generative branding for a music festival.', hue: 'linear-gradient(135deg,#ec4899,#8b5cf6)' },
+      { title: 'Spatial Commerce', desc: 'A 3D configurator with zero latency.', hue: 'linear-gradient(135deg,#06b6d4,#3b82f6)' },
+      { title: 'Editorial System', desc: 'A publishing engine for 2M readers.', hue: 'linear-gradient(135deg,#f97316,#ef4444)' },
+    ]
+  } else if (archetype === 'menu') {
+    nav = ['Menu', 'About', 'Reserve', 'Contact']
+    heroTitle = `Taste ${brand}`
+    heroSub = has(/order|delivery|takeaway/i, low) ? 'Order online for pickup or delivery — fresh from our kitchen.' : 'Seasonal plates, made to order in our kitchen.'
+    tagline = 'OPEN TODAY · KITCHEN UNTIL LATE'
+    ctaLabel = has(/order|delivery/i, low) ? 'Start an order' : 'Book a table'
+    const foundFood = FOOD.filter((f) => low.includes(f))
+    const items = foundFood.length ? foundFood : ['pizza', 'burger', 'pasta']
+    const price = money(req)
+    sections = items.slice(0, 4).map((f, i) => ({
+      title: f.charAt(0).toUpperCase() + f.slice(1) + ' — house special',
+      desc: has(/spicy/i, low) ? 'Signature plate, served hot. Dietary tags to be confirmed.' : 'Signature plate, freshly prepared to order.',
+      price: price || (i === 0 ? '₹— / $—' : 'to confirm'),
+      hue: ['linear-gradient(135deg,#f97316,#dc2626)','linear-gradient(135deg,#84cc16,#16a34a)','linear-gradient(135deg,#eab308,#f97316)','linear-gradient(135deg,#ec4899,#f43f5e)'][i % 4],
+    }))
+  } else if (archetype === 'shop') {
+    nav = ['Shop', 'Collections', 'About', 'Bag']
+    heroTitle = `Shop ${brand}`
+    heroSub = 'Thoughtfully made essentials, shipped worldwide.'
+    tagline = 'FREE SHIPPING OVER ' + (money(req) || '$150'); ctaLabel = 'Shop the drop'
+    const found = SHOPITEMS.filter((f) => low.includes(f))
+    const items = found.length ? found : ['Everyday carry', 'Studio essential']
+    sections = items.slice(0, 4).map((f, i) => ({
+      title: f.charAt(0).toUpperCase() + f.slice(1),
+      desc: 'Product copy and final price to be confirmed with the client.',
+      price: 'to confirm',
+      hue: ['linear-gradient(135deg,#14b8a6,#0d9488)','linear-gradient(135deg,#6366f1,#4338ca)','linear-gradient(135deg,#f59e0b,#d97706)','linear-gradient(135deg,#64748b,#334155)'][i % 4],
+    }))
+  }
+  if (archetype === 'booking') {
+    nav = ['Services', 'Pricing', 'Reviews', 'Book now']
+    heroTitle = `Book your visit to ${brand}`
+    heroSub = 'Real availability, honest prices, and confirmation in under a minute.'
+    tagline = 'NOW BOOKING THIS WEEK'
+    ctaLabel = 'Book an appointment'
+    sections = [
+      { title: 'Signature Session', desc: '60 min · with senior specialist', price: 'to confirm', hue: 'linear-gradient(135deg,#f59e0b,#f97316)' },
+      { title: 'Express Refresh', desc: '30 min · perfect mid-week reset', price: 'to confirm', hue: 'linear-gradient(135deg,#14b8a6,#0d9488)' },
+      { title: 'Full Ritual Package', desc: '120 min · consultation included', price: 'to confirm', hue: 'linear-gradient(135deg,#ec4899,#f43f5e)' },
+    ]
+  } else if (archetype === 'learn') {
+    nav = ['Courses', 'Mentors', 'Pricing', 'Start learning']
+    heroTitle = `Learn with ${brand}`
+    heroSub = 'Practical, project-based courses taught by people who ship real products.'
+    tagline = 'NEW COHORTS OPEN'
+    ctaLabel = 'Start learning'
+    sections = [
+      { title: 'Foundations Track', desc: 'Beginner · 24 lessons · projects included', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)', badge: 'Beginner' },
+      { title: 'Advanced Systems', desc: 'Advanced · 18 lessons · live reviews', hue: 'linear-gradient(135deg,#8b5cf6,#ec4899)', badge: 'Advanced' },
+    ]
+  } else if (archetype === 'landing') {
+    nav = ['Product', 'Features', 'FAQ', 'Join waitlist']
+    heroTitle = `${brand} is coming soon`
+    heroSub = 'Be first in line. Early members get founding pricing and beta access.'
+    tagline = 'NOW ACCEPTING EARLY ACCESS'
+    ctaLabel = 'Join the waitlist'
+    sections = [
+      { title: 'Built for speed', desc: 'No setup, no bloat — value in the first minute.', hue: 'linear-gradient(135deg,#f59e0b,#ef4444)' },
+      { title: 'Private by default', desc: 'Your data stays yours. Cancel anytime.', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)' },
+      { title: 'Founding pricing', desc: 'Lock today’s rate forever, even after launch.', hue: 'linear-gradient(135deg,#10b981,#059669)' },
+    ]
+  }
+  // Variant A/B/C from the request text itself — rewording a dashboard prompt can land on a different structure.
+  // Keyword overrides: charts/reports bias the SaaS variant toward the donut dashboard.
+  let variant = [...req].reduce((a, c) => a + c.charCodeAt(0), 0) % 3
+  if (archetype === 'saas' && /pie|donut|chart|graph|report|visual/i.test(low)) variant = 1
+  if (archetype === 'saas' && /table|spreadsheet|grid view|data table/i.test(low)) variant = 2
+  if (archetype === 'menu' && /fine.?din|tasting|chef/i.test(low)) variant = 2
+  if (archetype === 'menu' && /modern cafe|cafe menu|brunch/i.test(low)) variant = 1
+
+  return { siteName: brand, archetype, variant, theme, accentName, nav, heroTitle, heroSub, tagline, sections, ctaLabel, marquee }
+}
+
+/* ================= Prerequisite checklist engine ================= */
+function analyze(req: string, refCount: number): Brief {
+  const low = req.toLowerCase()
+  const dims: DimCheck[] = []
+  const isCatalog = /menu|restaurant|cafe|bakery|shop|store|ecommerce|e-commerce|catalog|food|ordering|delivery/.test(low)
+  const isFood = /menu|restaurant|cafe|bakery|food|dining|kitchen|order|delivery/.test(low)
+  const add = (key: string, label: string, status: DimCheck['status'], evidence: string | undefined, question: string, priority: number) =>
+    dims.push({ key, label, status, evidence, question, priority })
+
+  const foundPages = PAGES.filter((p) => new RegExp('\\b' + p + '\\b', 'i').test(req))
+  const pageCount = find(/\d+\s*(pages?|screens?|sections?)/i, req)
+  if (foundPages.length >= 2 || pageCount) add('pages','Pages / sections','confirmed', pageCount || foundPages.slice(0,4).join(', '), '', 1)
+  else if (has(/a few pages|some pages|few screens|multiple pages/i, req)) add('pages','Pages / sections','unclear','a few pages','Exactly how many pages (or screens) should this be? A quick list is perfect.', 1)
+  else add('pages','Pages / sections','missing',undefined,'Could you share a quick list of pages you expect (for example: Home, About, Services, Contact)?', 1)
+
+  const foundFeat = FEATURES.filter((f) => new RegExp('\\b' + f + '\\b', 'i').test(req))
+  if (foundFeat.length >= 1) add('features','Features & functionality','confirmed', foundFeat.slice(0,4).join(', '), '', 2)
+  else if (has(/features|functionality|interactive/i, req)) add('features','Features & functionality','unclear', find(/features?|interactive/i, req), 'Which specific features matter most for v1?', 2)
+  else add('features','Features & functionality','missing',undefined,'Are there any must-have features for launch — like a contact form, login, search, or online orders?', 2)
+
+  if (isCatalog) {
+    const priced = /[$₹€]\s?\d/.test(req)
+    add('catalogItems', isFood ? 'Menu items list' : 'Product list', has(/menu|items? list|products? include|we sell|dishes/i, req) || priced ? 'confirmed' : 'missing',
+      priced ? money(req) : undefined,
+      isFood ? 'Could you send the full menu with item names and prices? A photo of the printed menu works too.' : 'Could you list the products with names and prices you want shown?', 1)
+    add('catalogPrices', 'Prices for each item', priced ? 'confirmed' : 'missing', priced ? money(req) : undefined,
+      'Do you have a final price list (including any offers or combos I should show)?', 1)
+    add('catalogImages', 'Photos for each item', has(/photos? (of|for)|images? (of|for)|food photos/i, req) ? 'confirmed' : 'missing', undefined,
+      'Do you have clear photos for each item, or should I use stock/placeholder images for now?', 2)
+    if (isFood) {
+      add('ordering', 'Ordering / delivery setup', has(/order|delivery|pickup|takeaway|cart|checkout|pay online|upi|card payment/i, req) ? 'confirmed' : 'missing',
+        find(/order|delivery|pickup|takeaway|upi/i, req) || undefined,
+        'How should ordering work — pickup only, home delivery, or both? And which payments do you accept?', 2)
+    }
+  }
+
+  const hex = find(/#[0-9a-f]{3,8}\b/i, req)
+  const colorHits = COLORS.filter((c) => new RegExp('\\b' + c + '\\b', 'i').test(req))
+  if (hex) add('color','Colour palette','confirmed', hex, '', 3)
+  else if (colorHits.length >= 1 && has(/color|colour|palette|theme|background/i, req)) add('color','Colour palette','confirmed', colorHits.slice(0,3).join(', '), '', 3)
+  else if (has(/nice colou?rs?|good colou?rs?|colou?rful|bright colou?rs?|pleasant colou?rs?/i, req)) add('color','Colour palette','unclear', find(/nice colou?rs?|good colou?rs?|colou?rful|bright colou?rs?/i, req), 'Any specific brand colours (or hex codes), or should I propose a palette for you to approve?', 3)
+  else add('color','Colour palette','missing',undefined,'Do you have brand colours or a palette in mind, or shall I propose 2 options for you to pick from?', 3)
+
+  if (has(/dark mode|light mode|dark theme|light theme/i, req)) add('theme','Light / dark mode','confirmed', find(/dark mode|light mode|dark theme|light theme/i, req), '', 6)
+  else add('theme','Light / dark mode','missing',undefined,'Should the site support both light and dark mode, or stick to one look?', 6)
+
+  if (has(/parallax|marquee|scroll-trigger|on scroll|hover effect|lottie|3d|three\.js|video background|carousel|slider transitions?|fade.?in on scroll|smooth scroll/i, req))
+    add('motion','Animations & motion','confirmed', find(/parallax|marquee|on scroll|hover effect|lottie|3d|video background|carousel|smooth scroll/i, req), '', 4)
+  else if (has(/animation|animated|interactive|engaging|smooth|dynamic|wow factor|moving elements/i, req))
+    add('motion','Animations & motion','unclear', find(/animation|animated|interactive|smooth|engaging|dynamic/i, req), 'When you say smooth/interactive, are you imagining subtle fade-ins on scroll, or bolder effects like parallax/video?', 4)
+  else add('motion','Animations & motion','missing',undefined,'Any animation style you love (like scroll reveals or hover effects), or should we keep movement minimal?', 4)
+
+  if (has(/mobile.?first/i, req)) add('responsive','Responsive approach','confirmed','mobile-first','', 5)
+  else if (has(/desktop.?first/i, req)) add('responsive','Responsive approach','confirmed','desktop-first','', 5)
+  else if (has(/responsive|mobile.?friendly|works on (mobile|phone|tablet)|both mobile/i, req)) add('responsive','Responsive approach','confirmed', find(/responsive|mobile.?friendly/i, req), '', 5)
+  else add('responsive','Responsive approach','missing',undefined,'Will most visitors come from phones or computers, or should we design mobile-first and adapt up?', 5)
+
+  if (has(/font|typography|serif|sans|inter|roboto|poppins|montserrat|playfair|lato|open sans/i, req)) add('type','Typography / fonts','confirmed', find(/serif|sans|inter|roboto|poppins|montserrat|playfair|font/i, req), '', 7)
+  else if (has(/modern font|nice font|readable|stylish type/i, req)) add('type','Typography / fonts','unclear', find(/modern font|nice font/i, req), 'Any font you already use in your branding, or shall I pick a pairing that matches the vibe?', 7)
+  else add('type','Typography / fonts','missing',undefined,'Do you have a preferred font (or brand font), or should I choose one that fits?', 7)
+
+  const linkInText = find(/https?:\/\/[^\s)]+/i, req)
+  if (refCount > 0 || linkInText) add('refs','Reference / inspiration','confirmed', linkInText || refCount + ' attachment' + (refCount > 1 ? 's' : ''), '', 3)
+  else if (has(/like (this|that|others|apple|nike|airbnb|stripe|dribbble|behance|awwwards)|similar to/i, req)) add('refs','Reference / inspiration','unclear', find(/similar to|like/i, req), 'Could you drop 1-2 website links you like? Even a screenshot helps me match the feel.', 3)
+  else add('refs','Reference / inspiration','missing',undefined,'Any sites you admire (links or screenshots)? That makes it much easier to match the look you want.', 3)
+
+  if (has(/we (will|can|have).{0,30}(provide|send|share).{0,30}(image|photo|logo|content|copy)/i, req) || has(/logo (ready|provided|attached)|our (images?|photos?|logo) (are )?(ready|attached)/i, req))
+    add('assets','Images, logo & assets','confirmed', find(/provide.{0,20}(image|photo|logo|content)|logo (ready|provided)/i, req), '', 4)
+  else if (has(/need (a|new) logo|stock (photo|image)|add images|nice images|good images/i, req))
+    add('assets','Images, logo & assets','unclear', find(/need (a|new) logo|stock|nice images|good images/i, req), 'Do you already have a logo and photos ready to share, or should I source stock images and design a logo?', 4)
+  else add('assets','Images, logo & assets','missing',undefined,'Could you share your logo and any photos you want used? If not, should I use stock images?', 4)
+
+  if (has(/(will|can|have).{0,40}(provide|send|share|write).{0,30}(copy|content|text|writing)/i, req) || has(/we('| wi)ll provide the copy/i, req))
+    add('copy','Content / copywriting','confirmed', find(/provide.{0,20}(copy|content|text)/i, req), '', 5)
+  else if (has(/help (with|writing).{0,20}(copy|content)|write (something|the content)/i, req))
+    add('copy','Content / copywriting','unclear', find(/help.{0,20}(copy|content)/i, req), 'Happy to help write it — do you have bullet points or an old website I can base the copy on?', 5)
+  else add('copy','Content / copywriting','missing',undefined,'Who will write the website text — you, or would you like me to draft it for your approval?', 5)
+
+  const amt = money(req)
+  if (amt) add('budget','Budget','confirmed', amt, '', 3)
+  else if (has(/flexible budget|affordable|cheap|reasonable budget|low budget|budget is flexible/i, req)) add('budget','Budget','unclear', find(/flexible budget|affordable|cheap|reasonable budget/i, req), 'Roughly what range should I plan for, so I can prioritize the right features?', 3)
+  else add('budget','Budget','missing',undefined,'What budget range are you working with? A rough range helps me suggest the right scope.', 3)
+
+  if (has(/by (january|february|march|april|may|june|july|august|september|october|november|december|\d{1,2}(st|nd|rd|th)?\s|the end of|next (week|month)|\d+\s?(days?|weeks?|months?))/i, req))
+    add('timeline','Timeline','confirmed', find(/by [^.,;]+|\d+\s?(days?|weeks?|months?)/i, req), '', 3)
+  else if (has(/quickly|asap|urgent|soon|sometime|as soon as possible|fast/i, req))
+    add('timeline','Timeline','unclear', find(/quickly|asap|urgent|soon|sometime/i, req), 'You mentioned "quickly" — is there a hard launch date I should work backwards from?', 3)
+  else add('timeline','Timeline','missing',undefined,'Is there a target launch date, or any event this needs to be ready for?', 3)
+
+  if (has(/vercel|netlify|aws|hostinger|godaddy|cloudflare|hosting|domain|server/i, req))
+    add('hosting','Hosting & domain','confirmed', find(/vercel|netlify|aws|hostinger|domain|hosting/i, req), '', 7)
+  else add('hosting','Hosting & domain','missing',undefined,'Who will host the site and own the domain — do you already have accounts set up?', 7)
+
+  const brand = detectBrand(req)
+  if (has(/called|named|brand is|our name is/i, req)) add('brand','Brand name','confirmed', brand, '', 2)
+  else add('brand','Brand name','missing',undefined,'What should the site be called (brand/business name) exactly as it should appear?', 2)
+
+  const words = req.match(/[A-Za-z]+(?:-[A-Za-z]+)?/g) || []
+  const vagueWords = [...new Set(words.filter((w) => VAGUE.includes(w.toLowerCase())))]
+  const typoWords = words.filter((w) => TYPO_MAP[w.toLowerCase()]).map((w) => ({ word: w, fix: TYPO_MAP[w.toLowerCase()] }))
+  const uniqTypo = typoWords.filter((t, i, a) => a.findIndex((x) => x.word === t.word) === i)
+
+  const ordered = [...dims].filter((d) => d.status !== 'confirmed').sort((a, b) => a.priority - b.priority)
+  const questions = ordered.map((d) => d.question).filter(Boolean).slice(0, 8)
+  const clientMessage =
+    'Hi, thanks so much for sharing the details — really helpful!\n' +
+    'I have gone through your brief carefully. So I can plan and quote this accurately (and avoid any surprises later), could you help me with a few quick questions?\n\n' +
+    questions.map((q, i) => (i + 1) + '. ' + q).join('\n') +
+    '\n\nNo rush at all — even short answers are perfect. Once I have these, I will share a clear plan and timeline.\nThank you!'
+
+  const dim = (k: string) => dims.find((d) => d.key === k)
+  const field = (k: string, label: string) => {
+    const d = dim(k)
+    if (!d) return label + ': —'
+    if (d.status === 'confirmed') return label + ': ' + (d.evidence || 'confirmed')
+    if (d.status === 'unclear') return label + ': [CLARIFY — ' + (d.evidence || 'vague wording') + '] ' + d.question
+    return label + ': [TO BE CONFIRMED] ' + d.question
+  }
+  const correctedPrompt = [
+    'BUILD: ' + (foundPages.length ? 'website with ' + [...new Set(foundPages)].slice(0, 6).join(', ') + ' sections' : 'website — sections [TO BE CONFIRMED]'),
+    'BRAND: ' + brand,
+    field('color', 'COLOURS'), field('theme', 'MODE (light/dark)'), field('type', 'TYPOGRAPHY'),
+    field('motion', 'ANIMATIONS'), field('responsive', 'APPROACH (mobile/desktop)'),
+    field('pages', 'PAGES'), field('features', 'FEATURES'), field('assets', 'IMAGES/LOGO'), field('copy', 'CONTENT'),
+    ...(isCatalog ? [field('catalogItems', isFood ? 'MENU ITEMS' : 'PRODUCTS'), field('catalogPrices', 'PRICES'), field('catalogImages', 'ITEM PHOTOS')] : []),
+    field('refs', 'REFERENCES'), field('budget', 'BUDGET'), field('timeline', 'TIMELINE'), field('hosting', 'HOSTING'),
+    '',
+    'OPEN QUESTIONS FOR CLIENT:',
+    ...(questions.length ? questions.map((q, i) => '  ' + (i + 1) + '. ' + q) : ['  (none — ready to build)']),
+  ].join('\n')
+
+  const total = dims.length || 1
+  const pts = dims.reduce((s, d) => s + (d.status === 'confirmed' ? 1 : d.status === 'unclear' ? 0.4 : 0), 0)
+  const score = Math.round((pts / total) * 100)
+
+  return { originalRequest: req, dims, vagueWords, typoWords: uniqTypo, questions, clientMessage, correctedPrompt, score, preview: buildPreview(req) }
+}
+
+/* ================= Icons ================= */
+const Icon = ({ d, cls = 'h-4 w-4' }: { d: string; cls?: string }) => (
+  <svg className={cls} fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d={d} /></svg>
+)
+const SparkLogo = () => (
+  <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 1.6c.7 5.1 2.7 7.1 7.8 7.8-5.1.7-7.1 2.7-7.8 7.8-.7-5.1-2.7-7.1-7.8-7.8 5.1-.7 7.1-2.7 7.8-7.8Z" />
+    <path d="M18.6 14.6c.35 2 1.1 2.75 3.1 3.1-2 .35-2.75 1.1-3.1 3.1-.35-2-1.1-2.75-3.1-3.1 2-.35 2.75-1.1 3.1-3.1Z" opacity=".8" />
+  </svg>
+)
+const CheckIcon = () => (<svg className="h-3.5 w-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}><polyline points="20 6 9 17 4 12" /></svg>)
+
+/* ================= App ================= */
+const THEMES = [
+  { id: 'ink', label: 'Ink', color: '#f0421f' },
+  { id: 'nocturne', label: 'Nocturne', color: '#8b7cff' },
+  { id: 'meadow', label: 'Meadow', color: '#1f9e6f' },
+  { id: 'ember', label: 'Ember', color: '#ff7a4d' },
+  { id: 'ultramarine', label: 'Ultramarine', color: '#3b5bdb' },
+]
+/* Demo samples — one per preview archetype, for judging/demoing */
+const SAMPLES: { label: string; kind: string; text: string }[] = [
+  {
+    label: 'SaaS dashboard',
+    kind: 'SAAS',
+    text: "Build a SaaS analytics dashboard called MetricFlow with real-time metrics, dark mode, a pricing table and team seats. Add fade-in on scroll animations. Budget $8,000, deadline in 3 weeks. Colours navy #1e3a8a.",
+  },
+  {
+    label: 'Editorial blog',
+    kind: 'EDITORIAL',
+    text: 'Launch an editorial magazine blog for The Design Review with long-form stories, author profiles and a newsletter signup. Serif headlines, calm reading layout. Budget $2,500, launch date the 15th.',
+  },
+  {
+    label: 'Creative portfolio',
+    kind: 'PORTFOLIO',
+    text: 'Creative photography portfolio for Lumen Studio — dark theme, showcase of selected works, marquee hero text and an enquiry form. Budget around $4k, deadline end of next month.',
+  },
+  {
+    label: 'Online shop',
+    kind: 'SHOP',
+    text: 'Online shop for Urban Thread selling jackets, bags and sunglasses with cart, checkout and UPI payments. Budget $6,000, need product pages with prices and photos.',
+  },
+  {
+    label: 'Café menu + ordering',
+    kind: 'MENU',
+    text: 'Build a modren website for our cafe named Harvest Table. We need a online menu and ordering, nice clean design, mobile friendly. Launch quickly soon. Budget flexible.',
+  },
+  {
+    label: 'Corporate site',
+    kind: 'CORPORATE',
+    text: [
+      'Build a modern website quickly for our marketing site refresh.',
+      'We need a home page, an about page, a services page and a contact form.',
+      'Maybe a few case studies too, and a login for the team so we can update content ourselves.',
+      'It should be clean, responsive and look premium.',
+      'Budget is around $5,000. Need it live by end of next month.',
+      'We host on our own Vercel account and we will provide the copy and logos.',
+    ].join('\n'),
+  },
+  {
+    label: 'Salon booking',
+    kind: 'BOOKING',
+    text: 'Website for Glow Studio salon with online booking, services with prices, stylist profiles and reviews. Mobile-first, budget $2,000, deadline in 2 weeks.',
+  },
+  {
+    label: 'Online courses',
+    kind: 'LEARN',
+    text: 'E-learning platform called SkillForge with course catalogues, beginner and advanced tracks, mentor bios and pricing plans. Budget $7,500.',
+  },
+  {
+    label: 'Landing / waitlist',
+    kind: 'LANDING',
+    text: 'Landing page for a new product launch called NovaLoop with a waitlist signup, feature highlights and early-access pricing. Launching soon next month.',
+  },
+  {
+    label: 'SaaS pie-chart dashboard',
+    kind: 'SAAS-PIE',
+    text: 'Analytics dashboard for PulseBoard with a pie chart breakdown, donut report, weekly charts, dark mode and team seats. Budget $9,000.',
+  },
+]
+const SAMPLE_ANSWERS = 'It is mobile-first. Colours: navy #1e3a8a and white. Font: Inter. Animations: subtle fade-in on scroll only. Pages: Home, About, Services, Case Studies (exactly 3) and Contact. Must-haves for v1: contact form and login. Timeline is fixed — live by the 28th. We have photos and logos ready to share. No dark mode needed.'
+
+const STATUS_COLOR: Record<DimCheck['status'], string> = { confirmed: '#10b981', unclear: '#f59e0b', missing: '#f43f5e' }
+const STATUS_BG: Record<DimCheck['status'], string> = { confirmed: 'rgba(16,185,129,.14)', unclear: 'rgba(245,158,11,.18)', missing: 'rgba(244,63,94,.14)' }
+const STATUS_TX: Record<DimCheck['status'], string> = { confirmed: '#047857', unclear: '#b45309', missing: '#be123c' }
+
+export default function App() {
+  const [theme, setTheme] = useState(() => { try { return localStorage.getItem('br_theme') || 'ink' } catch { return 'ink' } })
+  const [request, setRequest] = useState('')
+  const [answers, setAnswers] = useState('')
+  const [brief, setBrief] = useState<Brief | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [tab, setTab] = useState<DimCheck['status'] | 'all'>('all')
+  const [refs, setRefs] = useState<RefItem[]>([])
+  const [link, setLink] = useState('')
+  const [checked, setChecked] = useState<Record<string, boolean>>({})
+  const [copied, setCopied] = useState('')
+
+  const applyTheme = (id: string) => { setTheme(id); try { localStorage.setItem('br_theme', id) } catch { /* ignore */ } }
+
+  const previewRef = useRef<HTMLDivElement>(null)
+
+  const runAnalysis = (withAnswers = false, textOverride?: string) => {
+    const combined = textOverride ?? (withAnswers && answers.trim() ? request + '\n' + answers : request)
+    if (!combined.trim()) return
+    setLoading(true)
+    setTimeout(() => {
+      setBrief(analyze(combined, refs.length || (link ? 1 : 0)))
+      setChecked({}); setTab('all'); setLoading(false)
+    }, 450)
+  }
+
+  const copy = (label: string, text: string) => { navigator.clipboard?.writeText(text); setCopied(label); setTimeout(() => setCopied(''), 1800) }
+
+  /* One-click demo: load a sample request and generate its preview immediately */
+  const loadSample = (text: string) => { setRequest(text); runAnalysis(false, text) }
+
+  /* Export the live preview as an attachable image (PNG download / clipboard paste) */
+  const previewFileName = () =>
+    ((brief?.preview.siteName || 'briefready').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'briefready') + '-preview.png'
+  const downloadPreview = async () => {
+    if (!previewRef.current) return
+    try {
+      const url = await toPng(previewRef.current, { pixelRatio: 2, cacheBust: true })
+      const a = document.createElement('a')
+      a.download = previewFileName()
+      a.href = url
+      a.click()
+      copy('png', previewFileName())
+    } catch { /* preview not ready yet */ }
+  }
+  const copyPreviewImage = async () => {
+    if (!previewRef.current) return
+    try {
+      const blob = await toBlob(previewRef.current, { pixelRatio: 2, cacheBust: true })
+      if (blob && 'ClipboardItem' in window) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+        copy('img', 'preview image')
+        return
+      }
+      throw new Error('clipboard image unsupported')
+    } catch { downloadPreview() }
+  }
+
+  const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return
+    Array.from(e.target.files).forEach((f) => {
+      const reader = new FileReader()
+      reader.onload = () => setRefs((prev) => [...prev, { id: 'i' + Date.now() + Math.random(), name: f.name, type: 'image', data: reader.result as string }])
+      reader.readAsDataURL(f)
+    })
+    e.target.value = ''
+  }
+  const addLink = () => {
+    if (!link.trim()) return
+    setRefs((prev) => [...prev, { id: 'l' + Date.now(), name: link.trim(), type: 'link', data: link.trim() }])
+    setLink('')
+  }
+
+  /* X-ray: vague (amber) / typo (rose, wavy) / specific-confirmed (emerald) */
+  const renderXray = (text: string) =>
+    text.split(/(\s+)/).map((tok, i) => {
+      const w = tok.toLowerCase().replace(/[^a-z-]/g, '')
+      if (!w.trim()) return <span key={i}>{tok}</span>
+      if (TYPO_MAP[w]) return <mark key={i} title={'Did you mean: ' + TYPO_MAP[w] + '?'} className="rounded px-0.5 font-semibold underline decoration-wavy" style={{ background: 'rgba(244,63,94,.22)', color: '#be123c' }}>{tok}</mark>
+      if (VAGUE.includes(w)) return <mark key={i} className="rounded px-0.5 font-medium" style={{ background: 'rgba(245,158,11,.3)', color: '#92400e' }}>{tok}</mark>
+      const specific = COLORS.includes(w) || FEATURES.includes(w) || PAGES.includes(w) || /^\$|^\d+$|^#/.test(tok)
+      if (specific) return <mark key={i} className="rounded px-0.5 font-medium" style={{ background: 'rgba(16,185,129,.2)', color: '#065f46' }}>{tok}</mark>
+      return <span key={i}>{tok}</span>
+    })
+
+  const counts = brief
+    ? { confirmed: brief.dims.filter((d) => d.status === 'confirmed').length, unclear: brief.dims.filter((d) => d.status === 'unclear').length, missing: brief.dims.filter((d) => d.status === 'missing').length }
+    : { confirmed: 0, unclear: 0, missing: 0 }
+  const visibleDims = brief ? (tab === 'all' ? brief.dims : brief.dims.filter((d) => d.status === tab)) : []
+  const scoreLabel = !brief ? '' : brief.score >= 80 ? 'Ready to build' : brief.score >= 50 ? 'Clarify a little more' : 'Do not start yet — ask first'
+  const pv = brief?.preview
+  const doneCount = Object.values(checked).filter(Boolean).length
+
+  /* --- Non-card section heading: ruled editorial block --- */
+  const SectionHead = ({ n, title, sub, right }: { n: string; title: string; sub?: string; right?: ReactNode }) => (
+    <div className="mb-3 flex items-end justify-between gap-3 border-t-2 pt-3" style={{ borderColor: 'var(--ink)' }}>
+      <div>
+        <p className="text-[10px] font-black uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>{n}</p>
+        <h3 className="font-display text-lg font-extrabold tracking-tight leading-none mt-0.5">{title}</h3>
+        {sub && <p className="mt-1 text-xs" style={{ color: 'var(--muted)' }}>{sub}</p>}
+      </div>
+      {right}
+    </div>
+  )
+
+  const STEPS = [
+    { n: '1', t: 'Paste + attach', s: 'for inspiration' },
+    { n: '2', t: 'Said · unclear · missing', s: 'X-ray every word' },
+    { n: '3', t: 'Preview', s: 'only what’s true' },
+    { n: '4', t: 'Checklist questions', s: 'ask, then approve' },
+    { n: '5', t: 'Corrected prompt', s: 'blanks, not guesses' },
+  ]
+
+  return (
+    <div data-theme={theme} className="min-h-screen text-[var(--ink)] overflow-x-hidden" style={{ background: 'var(--bg)' }}>
+      <div className="scene-bg" aria-hidden="true" />
+
+      {/* ---------- Header ---------- */}
+      <header className="sticky top-0 z-50 border-b backdrop-blur-xl" style={{ borderColor: 'var(--line)', background: 'color-mix(in srgb, var(--surface) 82%, transparent)' }}>
+        <div className="mx-auto flex max-w-[1500px] items-center justify-between px-5 py-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--accent-ink)]" style={{ background: 'var(--accent)', boxShadow: '0 8px 22px -8px var(--glow)' }}><SparkLogo /></div>
+            <div>
+              <h1 className="font-display text-base font-extrabold leading-none tracking-tight">BriefReady</h1>
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Project Scoping, Made Honest</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {brief && <span className="hidden rounded-full px-3 py-1.5 text-xs font-bold sm:block" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>Score {brief.score}/100 · {scoreLabel}</span>}
+            <div className="flex items-center gap-1.5 rounded-full border p-1.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+              {THEMES.map((t) => (
+                <button key={t.id} title={t.label} aria-label={t.label + ' theme'} onClick={() => applyTheme(t.id)}
+                  className="h-4 w-4 rounded-full transition-transform hover:scale-125"
+                  style={{ background: t.color, outline: theme === t.id ? '2px solid var(--ink)' : 'none', outlineOffset: '2px' }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-[1500px] px-5 pb-6">
+        {/* ---------- Workflow strip (from the deck) ---------- */}
+        <div className="mt-4 grid grid-cols-2 gap-y-3 border-y py-3 sm:grid-cols-5" style={{ borderColor: 'var(--line)' }}>
+          {STEPS.map((s, i) => {
+            const active = i === 0 || !!brief
+            return (
+              <div key={s.n} className="flex items-center gap-2.5 pr-3" style={{ opacity: active ? 1 : 0.45 }}>
+                <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border-2 text-xs font-black" style={active ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)' } : { borderColor: 'var(--line)', color: 'var(--muted)' }}>{s.n}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-extrabold leading-tight">{s.t}</span>
+                  <span className="block truncate text-[10px]" style={{ color: 'var(--muted)' }}>{s.s}</span>
+                </span>
+                {i < STEPS.length - 1 && <span className="ml-auto hidden text-xs sm:block" style={{ color: 'var(--muted)' }}>→</span>}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-4 mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold tracking-tight">Paste. <span className="glow-word">Attach.</span> Check. Ask. Approve.</h2>
+            <p className="mt-1 max-w-2xl text-sm" style={{ color: 'var(--muted)' }}>Paste the client&rsquo;s raw request, attach inspiration, and BriefReady marks up every word — then builds a matching preview before you write a line of code.</p>
+          </div>
+          <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--muted)' }}>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(16,185,129,.45)' }} />said</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(245,158,11,.5)' }} />vague</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(244,63,94,.45)' }} />possible typo</span>
+          </div>
+        </div>
+
+        {/* ================= ROW 1 — Paste (left) / Preview canvas (right) ================= */}
+        <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+          <section>
+            <SectionHead n="Step 1 · Input" title="Paste + attach references" sub="for inspiration — then X-ray every word" />
+            <textarea
+              className="w-full resize-none border-0 border-b-2 bg-transparent px-1 py-2 text-[15px] leading-relaxed outline-none"
+              style={{ borderColor: 'var(--line)', color: 'var(--ink)', caretColor: 'var(--accent)' }}
+              rows={5}
+              placeholder={'Paste the client\'s raw request from email, WhatsApp or Slack…\nTip: try a restaurant menu, SaaS dashboard, editorial blog or portfolio request.'}
+              value={request} onChange={(e) => setRequest(e.target.value)} aria-label="Paste the project request"
+            />
+
+            {/* Demo samples — one click loads + generates a different preview archetype */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--muted)' }}>Judge demos:</span>
+              {SAMPLES.map((s) => (
+                <button key={s.kind} onClick={() => loadSample(s.text)} title={s.text}
+                  className="rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all hover:-translate-y-0.5"
+                  style={request === s.text ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)' } : { borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--muted)' }}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {/* references: inline row, no box */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <input className="min-w-[180px] flex-1 rounded-full border px-3.5 py-2 text-sm outline-none" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}
+                placeholder="Paste a reference site link…" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLink()} aria-label="Reference site link" />
+              <button onClick={addLink} className="rounded-full border px-3.5 py-2 text-sm font-bold transition-colors" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>Add link</button>
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-bold" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+                <Icon d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                Images
+                <input type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} />
+              </label>
+            </div>
+            {refs.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {refs.map((r) => (
+                  <span key={r.id} className="flex max-w-[240px] items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-medium" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+                    {r.type === 'image' ? <img src={r.data} alt={r.name} className="h-5 w-5 rounded-full object-cover" /> : <Icon d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" cls="h-3.5 w-3.5 flex-shrink-0" />}
+                    <span className="truncate">{r.name}</span>
+                    <button onClick={() => setRefs((prev) => prev.filter((x) => x.id !== r.id))} className="opacity-40 hover:opacity-100" aria-label={'Remove ' + r.name}>✕</button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* X-ray as a marked-up document sheet (single sheet, not a card grid) */}
+            {request.trim() && (
+              <div className="mt-5 shadow-md" style={{ background: 'var(--surface)', borderLeft: '4px solid var(--accent)', padding: '14px 16px 12px 20px' }}>
+                <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+                  <Icon d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" cls="h-3.5 w-3.5" /> X-ray — every word checked
+                </p>
+                <p className="max-h-28 overflow-auto whitespace-pre-wrap text-[13px] leading-[1.7]">{renderXray(request)}</p>
+                <p className="mt-2 border-t pt-2 text-[11px]" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+                  {brief ? `${counts.confirmed} said · ${counts.unclear} unclear · ${counts.missing} missing — score ${brief.score}/100` : 'Press Generate to score this brief.'}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button onClick={() => runAnalysis(false)} disabled={loading || !request.trim()}
+                className="btn-primary flex items-center gap-2 rounded-full px-6 py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:opacity-50">
+                {loading ? 'X-raying…' : <><CheckIcon /> Generate Brief</>}
+              </button>
+              {brief && (
+                <button onClick={() => runAnalysis(true)} disabled={loading || !answers.trim()}
+                  className="flex items-center gap-2 rounded-full border px-5 py-3 text-sm font-bold disabled:opacity-50" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }} title="Re-analyse combining the original request and the client answers">
+                  <Icon d="M4 4v5h5M20 20v-5h-5M4 9a8 8 0 0114.5-3M20 15a8 8 0 01-14.5 3" /> Rebuild from answers
+                </button>
+              )}
+            </div>
+
+            {/* Answers */}
+            <div className="mt-6 border-t border-dashed pt-4" style={{ borderColor: 'var(--line)' }}>
+              <p className="mb-1.5 text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>Then paste the client&rsquo;s answers</p>
+              <textarea rows={3} value={answers} onChange={(e) => setAnswers(e.target.value)}
+                className="w-full resize-none rounded-xl border p-3 text-sm outline-none" style={{ borderColor: 'var(--line)', background: 'var(--bg-2)' }}
+                placeholder="After you send the questions, paste what the client replies here (colours, pages, menu prices…) then press “Rebuild from answers”." aria-label="Client answers" />
+              <button onClick={() => setAnswers(SAMPLE_ANSWERS)} className="mt-1 text-[11px] font-bold hover:opacity-70" style={{ color: 'var(--accent)' }}>Load sample answers</button>
+            </div>
+          </section>
+
+          {/* Preview — full-bleed canvas, no surrounding card */}
+          <section>
+            <SectionHead n="Step 3 · Preview" title={brief ? `Preview — ${pv?.archetype.toUpperCase()} layout` : 'Preview'} sub="a different structure for every kind of request — only what’s true" right={
+              brief ? <span className="flex-shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{pv?.siteName}</span> : undefined
+            } />
+            {brief && pv ? (
+              <>
+                <div ref={previewRef} className="overflow-hidden rounded-xl border shadow-lg" style={{ borderColor: 'var(--line)' }}>
+                  <div className="flex items-center gap-1.5 border-b px-3 py-2" style={{ background: 'var(--bg-2)', borderColor: 'var(--line)' }}>
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                    <span className="ml-2 flex-1 truncate rounded-md px-2.5 py-1 font-mono text-[10px]" style={{ background: 'var(--surface)', color: 'var(--muted)' }}>https://{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
+                  </div>
+
+                  {pv.archetype === 'saas' && pv.variant === 0 && (
+                  <div className="flex bg-slate-950 text-white">
+                    <aside className="flex w-28 flex-shrink-0 flex-col border-r border-slate-800 p-3">
+                      <div className="mb-4 flex items-center gap-1.5">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-black text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>
+                        <span className="truncate text-[11px] font-bold">{pv.siteName}</span>
+                      </div>
+                      {['Overview', 'Analytics', 'Reports', 'Settings'].map((n, i) => (
+                        <span key={n} className="mb-0.5 rounded-md px-2 py-1.5 text-[10px] font-semibold" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { color: '#94a3b8' }}>{n}</span>
+                      ))}
+                      <span className="mt-auto truncate text-[9px] text-slate-500">admin@{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
+                    </aside>
+                    <div className="min-w-0 flex-1 p-4">
+                      <div className="mb-3 flex items-center justify-between">
+                        <div>
+                          <p className="text-[9px] font-mono tracking-widest text-emerald-400">● SYSTEMS ACTIVE</p>
+                          <h4 className="font-display text-base font-bold leading-tight">{pv.heroTitle}</h4>
+                        </div>
+                        <span className="rounded-full px-2.5 py-1 text-[10px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      </div>
+                      <div className="grid grid-cols-3 divide-x divide-slate-800 border-y border-slate-800 py-3">
+                        {pv.sections.map((s, i) => (
+                          <div key={i} className="px-3 first:pl-0">
+                            <p className="font-display text-lg font-extrabold leading-none">{['24,810', '98.2%', '3.2s'][i] || '—'}</p>
+                            <p className="mt-1 truncate text-[10px] text-slate-400">{s.title} · <span style={{ color: 'var(--accent)' }}>{s.badge}</span></p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-3 flex h-16 items-end gap-1.5" aria-hidden="true">
+                        {[38, 62, 48, 78, 54, 88, 66, 95].map((h, i) => (
+                          <div key={i} className="flex-1 rounded-t-sm transition-all duration-300 hover:opacity-70" style={{ height: h + '%', background: i === 7 ? 'var(--accent)' : '#334155' }} />
+                        ))}
+                      </div>
+                      <ul className="mt-3 divide-y divide-slate-800">
+                        {pv.sections.map((s, i) => (
+                          <li key={i} className="flex items-center gap-2 py-1.5 text-[10px]">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
+                            <span className="font-semibold">{s.title}</span>
+                            <span className="truncate text-slate-500">{s.desc}</span>
+                            <span className="ml-auto font-mono text-[9px] uppercase text-slate-400">{s.badge}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {pv.archetype === 'editorial' && pv.variant === 0 && (
+                  <div className="bg-[#fdfbf7] px-6 py-5 text-[#1a1712]">
+                    <div className="text-center">
+                      <p className="text-[9px] font-bold uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>Est. 2026 · Independent publishing</p>
+                      <h4 className="font-serif mt-1 text-3xl font-black tracking-tight">{pv.siteName}</h4>
+                      <div className="mt-2 border-y-4 border-double py-1" style={{ borderColor: '#1a1712' }}>
+                        <p className="flex items-center justify-between text-[9px] uppercase tracking-widest opacity-60">
+                          <span>Vol. IV · No. 04</span><span>{pv.tagline}</span><span>{pv.nav.join(' · ')}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="mt-4">
+                      <h3 className="font-serif text-2xl font-black leading-tight">{pv.heroTitle}</h3>
+                      <p className="mt-1 text-[10px] uppercase tracking-widest opacity-50">By the Editors · 6 min read</p>
+                      <p className="mt-2 columns-2 gap-5 font-serif text-[11px] italic leading-relaxed opacity-75">{pv.heroSub} Our correspondents spent the season inside studios and newsrooms to bring you this issue.</p>
+                    </div>
+                    <ul className="mt-4 divide-y" style={{ borderColor: '#e2dcd0' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-center gap-3 py-2.5">
+                          <span className="h-11 w-16 flex-shrink-0 rounded-sm transition-transform duration-300 group-hover:scale-[1.03]" style={{ background: s.hue }} />
+                          <span className="min-w-0">
+                            <span className="block font-serif text-[13px] font-bold leading-snug">{s.title}</span>
+                            <span className="block truncate text-[10px] opacity-60">{s.desc}</span>
+                          </span>
+                          <span className="ml-auto font-serif text-lg leading-none opacity-30">→</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-center text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                  </div>
+                )}
+
+                {pv.archetype === 'portfolio' && pv.variant === 0 && (
+                  <div className="bg-zinc-950 px-5 py-5 text-zinc-100">
+                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                      <span>Studio // {pv.siteName}</span><span style={{ color: 'var(--accent)' }}>[ Available for hire ]</span>
+                    </div>
+                    <h4 className="font-display mt-5 text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
+                    <p className="mt-2 max-w-[80%] text-xs leading-relaxed text-zinc-400">{pv.heroSub}</p>
+                    <div className="relative mt-4 h-32 overflow-hidden rounded-md" style={{ background: 'linear-gradient(120deg,#18181b 0%,#27272a 55%,var(--accent) 130%)' }}>
+                      <span className="absolute bottom-3 left-3 font-mono text-[10px] uppercase tracking-widest text-white/80">{pv.tagline}</span>
+                      <span className="absolute right-3 top-3 font-display text-5xl font-black text-white/10">01</span>
+                    </div>
+                    <ul className="mt-3 divide-y divide-zinc-800">
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-baseline gap-3 py-2">
+                          <span className="font-mono text-[10px] font-bold" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
+                          <span className="text-xs font-bold transition-transform duration-300 group-hover:translate-x-1">{s.title}</span>
+                          <span className="ml-auto truncate text-[10px] text-zinc-500">{s.desc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {pv.archetype === 'shop' && pv.variant === 0 && (
+                  <div className="bg-white px-5 py-4 text-stone-900">
+                    <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
+                      <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
+                      <span className="flex items-center gap-3 text-[10px] font-semibold text-stone-500">{pv.nav.join('  ')}<span className="rounded-full px-2 py-0.5 text-white" style={{ background: 'var(--accent)' }}>Bag · 0</span></span>
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-4">
+                      <div>
+                        <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                        <h4 className="font-display mt-1 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                        <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                      </div>
+                      <span className="flex-shrink-0 rounded-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    </div>
+                    <ul className="mt-3 divide-y" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-center gap-3 py-2.5">
+                          <span className="h-11 w-11 flex-shrink-0 rounded-md transition-transform duration-300 group-hover:scale-105" style={{ background: s.hue }} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-bold">{s.title}</span>
+                            <span className="block truncate text-[10px] text-stone-500">{s.desc}</span>
+                          </span>
+                          <span className="text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                          <button type="button" className="rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors" style={{ borderColor: 'var(--line)' }}>Add +</button>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-center text-[9px] uppercase tracking-widest text-stone-400">Free returns · Secure checkout · 2-year warranty</p>
+                  </div>
+                )}
+
+                {pv.archetype === 'menu' && pv.variant === 0 && (
+                  <div className="bg-[#fdfaf3] px-7 py-6 text-stone-900">
+                    <div className="text-center">
+                      <h4 className="font-serif text-2xl font-black tracking-tight">{pv.siteName}</h4>
+                      <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.35em]" style={{ color: 'var(--accent)' }}>— Menu —</p>
+                      <div className="mx-auto mt-2 h-px w-12" style={{ background: 'var(--accent)' }} />
+                      <p className="mt-2 text-[10px] uppercase tracking-widest text-stone-400">{pv.tagline}</p>
+                    </div>
+                    <p className="mt-3 text-center font-serif text-sm italic text-stone-600">{pv.heroSub}</p>
+                    <ul className="mt-4">
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="py-2">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-serif text-[13px] font-bold">{s.title}</span>
+                            <span className="flex-1 border-b border-dotted" style={{ borderColor: '#a8a29e' }} />
+                            <span className="font-mono text-xs font-bold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                          </div>
+                          <p className="mt-0.5 font-serif text-[10px] italic text-stone-500">{s.desc}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-3 border-t pt-3 text-center" style={{ borderColor: '#e7e2d5' }}>
+                      <span className="inline-block rounded-full px-5 py-2 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <p className="mt-2 text-[9px] uppercase tracking-widest text-stone-400">{pv.nav.join(' · ')}</p>
+                    </div>
+                  </div>
+                )}
+
+                {pv.archetype === 'corporate' && pv.variant === 0 && (
+                  <div className="bg-white px-6 py-5 text-slate-900">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-sm font-extrabold"><span className="h-5 w-5 rounded" style={{ background: 'var(--accent)' }} />{pv.siteName}</span>
+                      <span className="flex gap-3 text-[10px] font-medium text-slate-500">{pv.nav.join('  ')}</span>
+                    </div>
+                    <h4 className="font-display mt-6 max-w-[92%] text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                    <p className="mt-1.5 max-w-[85%] text-xs leading-relaxed text-slate-500">{pv.heroSub}</p>
+                    <div className="mt-4 flex gap-2">
+                      <span className="rounded-full px-4 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="rounded-full border px-4 py-2 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Book a call</span>
+                    </div>
+                    <div className="mt-5 grid grid-cols-3 divide-x border-y py-3" style={{ borderColor: 'var(--line)' }}>
+                      {[['12+', 'Years in business'], ['400+', 'Projects shipped'], ['98%', 'Clients who return']].map(([v, l]) => (
+                        <div key={l} className="px-3 text-center first:pl-0">
+                          <p className="font-display text-base font-extrabold" style={{ color: 'var(--accent)' }}>{v}</p>
+                          <p className="text-[9px] uppercase tracking-wider text-slate-400">{l}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <ul className="mt-2 divide-y" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-start gap-3 py-2.5">
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold transition-transform duration-300 group-hover:scale-110" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
+                          <span>
+                            <span className="block text-xs font-bold">{s.title}</span>
+                            <span className="block text-[10px] leading-relaxed text-slate-500">{s.desc}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                
+                {/* ===== SAAS B — donut / pie-chart dashboard ===== */}
+                {pv.archetype === 'saas' && pv.variant === 1 && (
+                  <div className="bg-slate-950 p-5 text-white">
+                    <div className="mb-4 flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
+                      <span className="flex gap-3 text-[10px] text-slate-400">{pv.nav.join('  ')}</span>
+                    </div>
+                    <h4 className="font-display text-lg font-bold leading-tight">{pv.heroTitle}</h4>
+                    <div className="mt-4 flex items-center gap-5">
+                      <div className="relative h-32 w-32 flex-shrink-0 rounded-full" style={{ background: 'conic-gradient(var(--accent) 0 38%, #38bdf8 38% 68%, #475569 68% 100%)' }}>
+                        <div className="absolute inset-[18%] flex flex-col items-center justify-center rounded-full bg-slate-950">
+                          <span className="font-display text-lg font-extrabold leading-none">38%</span>
+                          <span className="text-[8px] uppercase tracking-widest text-slate-400">Top source</span>
+                        </div>
+                      </div>
+                      <ul className="min-w-0 flex-1 divide-y divide-slate-800">
+                        {pv.sections.map((s, i) => (
+                          <li key={i} className="flex items-center gap-2 py-1.5 text-[10px]">
+                            <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ background: ['var(--accent)', '#38bdf8', '#64748b'][i] || '#64748b' }} />
+                            <span className="font-semibold">{s.title}</span>
+                            <span className="truncate text-slate-500">{s.desc}</span>
+                            <span className="ml-auto font-mono font-bold" style={{ color: 'var(--accent)' }}>{['38%', '30%', '32%'][i] || '—'}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <p className="mt-3 text-[10px] text-slate-400">{pv.heroSub} <span className="font-bold text-white">{pv.ctaLabel} →</span></p>
+                  </div>
+                )}
+
+                {/* ===== SAAS C — table-first dashboard ===== */}
+                {pv.archetype === 'saas' && pv.variant === 2 && (
+                  <div className="bg-slate-950 p-5 text-white">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
+                      <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-400">● Live data</span>
+                    </div>
+                    <h4 className="font-display text-base font-bold">{pv.heroTitle}</h4>
+                    <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-slate-700 pb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                      <span>Metric</span><span className="w-20 text-right">Current</span><span className="w-16">Trend</span>
+                    </div>
+                    <ul className="divide-y divide-slate-800">
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2 text-[10px]">
+                          <span><span className="font-semibold">{s.title}</span> <span className="text-slate-500">— {s.desc}</span></span>
+                          <span className="w-20 text-right font-mono font-bold">{['24,810', '98.2%', '3.2s'][i] || '—'}</span>
+                          <span className="flex w-16 items-center gap-1"><span className="h-1.5 flex-1 rounded-full bg-slate-800"><span className="block h-full rounded-full" style={{ width: ['76%', '92%', '58%'][i] || '50%', background: 'var(--accent)' }} /></span><span className="font-mono text-[9px] text-emerald-400">↑</span></span>
+                        </li>
+                      ))}
+                    </ul>
+                    <span className="mt-3 inline-block rounded-lg px-3 py-1.5 text-[10px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                  </div>
+                )}
+
+                {/* ===== EDITORIAL B — magazine cover split ===== */}
+                {pv.archetype === 'editorial' && pv.variant === 1 && (
+                  <div className="bg-[#fdfbf7] p-5 text-[#1a1712]">
+                    <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: '#e2dcd0' }}>
+                      <span className="text-[9px] font-bold uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</span>
+                      <span className="text-[9px] uppercase tracking-widest opacity-50">{pv.nav.join(' · ')}</span>
+                    </div>
+                    <div className="mt-4 grid grid-cols-5 gap-4">
+                      <div className="col-span-3">
+                        <h4 className="font-serif text-2xl font-black leading-[1.05]">{pv.heroTitle}</h4>
+                        <p className="mt-2 font-serif text-[11px] italic leading-relaxed opacity-70">{pv.heroSub}</p>
+                        <p className="mt-3 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</p>
+                      </div>
+                      <div className="col-span-2 h-36 rounded-sm" style={{ background: 'linear-gradient(160deg,#d6d3d1,#78716c 60%,#44403c)' }} />
+                    </div>
+                    <ul className="mt-4 divide-y border-t pt-1" style={{ borderColor: '#e2dcd0' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="flex items-baseline gap-3 py-2">
+                          <span className="font-serif text-sm font-black" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
+                          <span className="font-serif text-xs font-bold">{s.title}</span>
+                          <span className="truncate text-[10px] opacity-60">{s.desc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* ===== EDITORIAL C — newsletter digest ===== */}
+                {pv.archetype === 'editorial' && pv.variant === 2 && (
+                  <div className="bg-white px-10 py-8 text-stone-900">
+                    <p className="text-center font-mono text-[9px] uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>— The digest —</p>
+                    <h4 className="font-serif mt-2 text-center text-2xl font-black leading-tight">{pv.heroTitle}</h4>
+                    <p className="mx-auto mt-2 max-w-md text-center font-serif text-[11px] italic leading-relaxed text-stone-500">{pv.heroSub}</p>
+                    <div className="mx-auto mt-4 h-px w-16" style={{ background: 'var(--accent)' }} />
+                    <ul className="mx-auto mt-4 max-w-md space-y-3">
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="text-center">
+                          <p className="font-serif text-sm font-bold">{s.title}</p>
+                          <p className="text-[10px] italic text-stone-500">{s.desc}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-5 text-center text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                  </div>
+                )}
+
+                {/* ===== PORTFOLIO B — light gallery split ===== */}
+                {pv.archetype === 'portfolio' && pv.variant === 1 && (
+                  <div className="bg-[#faf9f6] p-5 text-zinc-900">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                      <span>{pv.siteName}</span><span style={{ color: 'var(--accent)' }}>{pv.tagline}</span>
+                    </div>
+                    <div className="mt-4 grid grid-cols-3 gap-2">
+                      <div className="relative col-span-2 h-44 overflow-hidden rounded-md" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#111,#444)' }}>
+                        <span className="absolute bottom-2.5 left-3 text-xs font-black text-white drop-shadow">{pv.sections[0]?.title}</span>
+                        <span className="absolute right-3 top-2.5 font-display text-4xl font-black text-white/20">01</span>
+                      </div>
+                      <div className="grid gap-2">
+                        {pv.sections.slice(1, 3).map((s, i) => (
+                          <div key={i} className="relative flex items-end overflow-hidden rounded-md p-2.5" style={{ background: s.hue, minHeight: 84 }}>
+                            <span className="text-[10px] font-bold text-white drop-shadow">{s.title}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-end justify-between gap-4">
+                      <p className="max-w-[70%] text-[11px] leading-relaxed text-zinc-500">{pv.heroSub}</p>
+                      <span className="flex-shrink-0 text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== PORTFOLIO C — typographic index only ===== */}
+                {pv.archetype === 'portfolio' && pv.variant === 2 && (
+                  <div className="bg-zinc-950 px-6 py-6 text-zinc-100">
+                    <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">{pv.siteName} — Index · {pv.tagline}</p>
+                    <h4 className="font-display mt-3 text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
+                    <ul className="mt-5 divide-y divide-zinc-800 border-t border-zinc-800">
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-baseline gap-3 py-3">
+                          <span className="font-mono text-[10px]" style={{ color: 'var(--accent)' }}>({i + 1})</span>
+                          <span className="font-display text-lg font-extrabold tracking-tight transition-transform duration-300 group-hover:translate-x-1">{s.title}</span>
+                          <span className="ml-auto truncate text-[10px] text-zinc-500">{s.desc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="font-mono mt-3 text-[10px] uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                  </div>
+                )}
+
+                {/* ===== SHOP B — catalogue table ===== */}
+                {pv.archetype === 'shop' && pv.variant === 1 && (
+                  <div className="bg-white px-5 py-4 text-stone-900">
+                    <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
+                      <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
+                      <span className="text-[10px] uppercase tracking-widest text-stone-400">{pv.tagline}</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-4 border-b pb-1.5 text-[9px] font-bold uppercase tracking-widest text-stone-400" style={{ borderColor: 'var(--line)' }}>
+                      <span>Item</span><span className="w-14 text-right">Price</span><span className="w-16 text-right">Stock</span><span className="w-14" />
+                    </div>
+                    <ul className="divide-y" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-4 py-2">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span className="h-8 w-8 flex-shrink-0 rounded-sm" style={{ background: s.hue }} />
+                            <span className="min-w-0"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[10px] text-stone-500">{s.desc}</span></span>
+                          </span>
+                          <span className="w-14 text-right text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                          <span className="flex w-16 items-center justify-end gap-1 text-[10px] text-stone-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />In stock</span>
+                          <button type="button" className="w-14 rounded-full border py-1 text-[10px] font-bold" style={{ borderColor: 'var(--line)' }}>Add +</button>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-[9px] uppercase tracking-widest text-stone-400">{pv.heroSub} · {pv.ctaLabel}</p>
+                  </div>
+                )}
+
+                {/* ===== SHOP C — featured drop ===== */}
+                {pv.archetype === 'shop' && pv.variant === 2 && (
+                  <div className="bg-[#111110] text-white">
+                    <div className="flex items-center justify-between px-5 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/60">
+                      <span>{pv.siteName}</span><span>{pv.nav.join(' · ')}</span>
+                    </div>
+                    <div className="px-5 pb-5 pt-6">
+                      <p className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                      <h4 className="font-display mt-1 max-w-[85%] text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
+                      <p className="mt-2 max-w-[75%] text-[11px] text-white/60">{pv.heroSub}</p>
+                      <div className="mt-4 flex h-28 items-end rounded-md p-3" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#333,#111)' }}>
+                        <span className="text-[10px] font-bold text-white drop-shadow">Featured — {pv.sections[0]?.title} · {pv.sections[0]?.price}</span>
+                      </div>
+                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-white/60">
+                        {pv.sections.slice(1).map((s, i) => <li key={i}><b className="text-white">{s.title}</b> · {s.price}</li>)}
+                      </ul>
+                      <span className="mt-4 inline-block rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== MENU B — modern cafe two-column ===== */}
+                {pv.archetype === 'menu' && pv.variant === 1 && (
+                  <div className="bg-[#fdfaf3] px-5 py-4 text-stone-900">
+                    <div className="flex items-center justify-between">
+                      <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
+                      <span className="flex gap-1.5">{['All', 'Mains', 'Drinks'].map((c, i) => <span key={c} className="rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { border: '1px solid #e7e2d5', color: '#78716c' }}>{c}</span>)}</span>
+                    </div>
+                    <h4 className="font-display mt-3 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                    <p className="text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                      {pv.sections.map((s, i) => (
+                        <div key={i} className="flex gap-2.5">
+                          <span className="h-11 w-11 flex-shrink-0 rounded-lg" style={{ background: s.hue }} />
+                          <span className="min-w-0">
+                            <span className="block truncate text-[11px] font-bold">{s.title}</span>
+                            <span className="block truncate text-[9px] text-stone-500">{s.desc}</span>
+                            <span className="text-[11px] font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-3 border-t pt-2 text-center text-[9px] uppercase tracking-widest text-stone-400" style={{ borderColor: '#e7e2d5' }}>{pv.tagline} · {pv.ctaLabel}</p>
+                  </div>
+                )}
+
+                {/* ===== MENU C — dark fine dining ===== */}
+                {pv.archetype === 'menu' && pv.variant === 2 && (
+                  <div className="bg-[#0c0a09] px-8 py-7 text-center text-amber-50">
+                    <p className="text-[9px] uppercase tracking-[0.4em] text-amber-200/60">{pv.tagline}</p>
+                    <h4 className="font-serif mt-2 text-2xl font-black tracking-wide">{pv.siteName}</h4>
+                    <div className="mx-auto mt-3 h-px w-14 bg-amber-200/50" />
+                    <p className="mt-3 font-serif text-[11px] italic text-amber-100/70">{pv.heroSub}</p>
+                    <ul className="mx-auto mt-5 max-w-sm space-y-4">
+                      {pv.sections.map((s, i) => (
+                        <li key={i}>
+                          <p className="font-serif text-sm font-bold tracking-wide">{s.title}</p>
+                          <p className="mt-0.5 font-serif text-[10px] italic text-amber-100/50">{s.desc}</p>
+                          <p className="mt-1 font-mono text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{s.price}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-5 text-[9px] uppercase tracking-[0.3em] text-amber-200/50">{pv.ctaLabel} · {pv.nav.join(' · ')}</p>
+                  </div>
+                )}
+
+                {/* ===== CORPORATE B — split hero ===== */}
+                {pv.archetype === 'corporate' && pv.variant === 1 && (
+                  <div className="grid grid-cols-5 bg-white text-slate-900">
+                    <div className="col-span-3 p-6">
+                      <p className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline} · {pv.siteName}</p>
+                      <h4 className="font-display mt-2 text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                      <div className="mt-4 flex gap-2">
+                        <span className="rounded-full px-4 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                        <span className="rounded-full border px-4 py-2 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Our work</span>
+                      </div>
+                      <p className="mt-4 text-[9px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
+                    </div>
+                    <div className="relative col-span-2 flex items-end p-4" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#0ea5e9,#6366f1)' }}>
+                      <span className="text-[10px] font-bold text-white drop-shadow">{pv.sections[0]?.title}<br /><span className="font-normal opacity-80">{pv.sections[0]?.desc}</span></span>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== CORPORATE C — centred landing + FAQ rows ===== */}
+                {pv.archetype === 'corporate' && pv.variant === 2 && (
+                  <div className="bg-white px-8 py-6 text-center text-slate-900">
+                    <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.siteName}</span>
+                    <h4 className="font-display mx-auto mt-2 max-w-md text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                    <p className="mx-auto mt-2 max-w-md text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                    <span className="mt-4 inline-block rounded-full px-5 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    <ul className="mx-auto mt-5 max-w-md divide-y text-left" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="flex items-center justify-between py-2 text-[11px]">
+                          <span className="font-bold">{s.title} <span className="font-normal text-slate-400">— {s.desc}</span></span>
+                          <span style={{ color: 'var(--accent)' }}>+</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* ===== BOOKING — services + day picker ===== */}
+                {pv.archetype === 'booking' && (
+                  <div className="bg-white px-5 py-4 text-stone-900">
+                    <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
+                      <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
+                      <span className="rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    </div>
+                    <h4 className="font-display mt-3 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                    <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <div className="mt-3 flex gap-1.5">
+                      {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
+                        <span key={d} className="flex-1 rounded-lg border py-1.5 text-center text-[9px] font-bold" style={i === 2 ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' } : { borderColor: 'var(--line)', color: '#78716c' }}>{d}</span>
+                      ))}
+                    </div>
+                    <ul className="mt-2 divide-y" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="flex items-center gap-3 py-2.5">
+                          <span className="h-9 w-9 flex-shrink-0 rounded-full" style={{ background: s.hue }} />
+                          <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[10px] text-stone-500">{s.desc}</span></span>
+                          <span className="text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                          <button type="button" className="rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'var(--line)' }}>Book</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* ===== LEARN — course catalogue ===== */}
+                {pv.archetype === 'learn' && (
+                  <div className="bg-[#f8f7f4] px-5 py-4 text-stone-900">
+                    <div className="flex items-center justify-between">
+                      <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
+                      <span className="text-[10px] font-semibold text-stone-500">{pv.nav.join('  ')}</span>
+                    </div>
+                    <p className="mt-3 text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                    <h4 className="font-display mt-1 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
+                    <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <ul className="mt-3 divide-y" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="group flex items-center gap-3 py-2.5">
+                          <span className="flex h-11 w-16 flex-shrink-0 items-center justify-center rounded-md text-white transition-transform duration-300 group-hover:scale-105" style={{ background: s.hue }}>
+                            <span className="text-sm">▶</span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-xs font-bold">{s.title}</span>
+                            <span className="block truncate text-[10px] text-stone-500">{s.desc}</span>
+                            <span className="mt-1 block h-1 w-24 rounded-full bg-stone-200"><span className="block h-full rounded-full" style={{ width: (30 + i * 25) + '%', background: 'var(--accent)' }} /></span>
+                          </span>
+                          <span className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{s.badge}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <span className="mt-2 inline-block rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                  </div>
+                )}
+
+                {/* ===== LANDING — waitlist hero ===== */}
+                {pv.archetype === 'landing' && (
+                  <div className="bg-white px-8 py-8 text-center text-slate-900">
+                    <span className="inline-block rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>{pv.tagline}</span>
+                    <h4 className="font-display mx-auto mt-3 max-w-md text-3xl font-black leading-[1.02] tracking-tight">{pv.heroTitle}</h4>
+                    <p className="mx-auto mt-2 max-w-sm text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                    <div className="mx-auto mt-4 flex max-w-sm items-center gap-2 rounded-full border p-1" style={{ borderColor: 'var(--line)' }}>
+                      <span className="flex-1 truncate px-3 text-left text-[10px] text-slate-400">you@company.com</span>
+                      <span className="rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    </div>
+                    <ul className="mx-auto mt-5 grid max-w-md grid-cols-3 divide-x text-left" style={{ borderColor: 'var(--line)' }}>
+                      {pv.sections.map((s, i) => (
+                        <li key={i} className="px-3 first:pl-0">
+                          <p className="text-[10px] font-bold leading-tight">{s.title}</p>
+                          <p className="mt-0.5 text-[9px] leading-relaxed text-slate-400">{s.desc}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-4 text-[9px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
+                  </div>
+                )}
+
+{pv.marquee && (
+                    <div className="overflow-hidden border-t py-1.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+                      <div className="animate-marquee flex w-max gap-8 whitespace-nowrap text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
+                        {[0, 1].map((n) => <span key={n}>{pv.siteName} — Featured — {pv.ctaLabel} —&nbsp;</span>)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--muted)' }}>
+                  <span>Layout: <b style={{ color: 'var(--ink)' }}>{pv.archetype}</b> · Variant <b style={{ color: 'var(--ink)' }}>{'ABC'[pv.variant] || 'A'}</b></span>·
+                  <span>Mode: <b style={{ color: 'var(--ink)' }}>{pv.theme}</b></span>·
+                  <span>Accent: <b style={{ color: 'var(--ink)' }}>{pv.accentName}</b></span>·
+                  <span>References: <b style={{ color: 'var(--ink)' }}>{refs.length}</b></span>
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <button onClick={downloadPreview} className="btn-primary flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-wide">
+                    <Icon d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" cls="h-3.5 w-3.5" />
+                    {copied === 'png' ? 'Saved ✓' : 'Download preview PNG'}
+                  </button>
+                  <button onClick={copyPreviewImage} className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+                    <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" cls="h-3.5 w-3.5" />
+                    {copied === 'img' ? 'Copied ✓ — paste it anywhere' : 'Copy preview image'}
+                  </button>
+                  <span className="text-[11px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex h-[300px] flex-col items-center justify-center border-y border-dashed p-6 text-center" style={{ borderColor: 'var(--line)' }}>
+                <p className="max-w-sm text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
+                  The preview mirrors the request — try &ldquo;SaaS dashboard&rdquo;, &ldquo;restaurant menu with prices&rdquo;, &ldquo;online shop&rdquo;, &ldquo;editorial blog&rdquo; or &ldquo;photography portfolio&rdquo;. Each builds a different layout.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* ================= ROW 2 — Evidence rows (left) / Checklist table (right) ================= */}
+        <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+          <section>
+            <SectionHead n="Step 2 · Evidence" title="Said · unclear · missing" sub={brief ? `${counts.confirmed} said · ${counts.unclear} unclear · ${counts.missing} missing` : 'each requirement links to the client’s exact words'} />
+            {brief ? (
+              <>
+                <ul className="max-h-[280px] divide-y overflow-auto" style={{ borderColor: 'var(--line)' }}>
+                  {brief.dims.map((d) => (
+                    <li key={d.key} className="flex items-start gap-3 py-2.5" style={{ borderColor: 'var(--line)' }}>
+                      <span className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full" style={{ background: STATUS_COLOR[d.status] }} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold leading-tight">
+                          {d.label}{' '}
+                          <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize" style={{ background: STATUS_BG[d.status], color: STATUS_TX[d.status] }}>{d.status}</span>
+                        </p>
+                        <p className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+                          {d.status === 'confirmed' ? `Evidence: “${d.evidence || 'mentioned in brief'}”` : d.status === 'unclear' ? `Vague: “${d.evidence || 'unclear wording'}” — ${d.question}` : d.question}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {brief.typoWords.length > 0 && (
+                  <p className="mt-3 border-l-4 py-1 pl-3 text-[11px] font-medium" style={{ borderColor: '#f43f5e', color: '#be123c' }}>
+                    Possible typos to fix before sending: {brief.typoWords.map((t) => `${t.word} → ${t.fix}`).join(' · ')}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="border-y border-dashed py-6 text-center text-xs" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>Generate a brief to see the evidence trail.</p>
+            )}
+          </section>
+
+          <section>
+            <SectionHead n="Step 4 · Checklist" title="Prerequisite checklist" sub="what a builder still needs before starting" right={
+              brief ? <span className="flex-shrink-0 text-[11px] font-bold" style={{ color: 'var(--muted)' }}>{brief.score}/100 · {scoreLabel}</span> : undefined
+            } />
+            {/* text tabs, no pills */}
+            <div className="mb-1 flex flex-wrap gap-x-5 border-b" style={{ borderColor: 'var(--line)' }}>
+              {(['all', 'confirmed', 'unclear', 'missing'] as const).map((t) => (
+                <button key={t} onClick={() => setTab(t)} className="relative pb-2 text-xs font-extrabold capitalize tracking-wide"
+                  style={{ color: tab === t ? 'var(--accent)' : 'var(--muted)' }}>
+                  {t === 'all' ? 'All' : t}{brief ? ` ${t === 'all' ? brief.dims.length : counts[t]}` : ''}
+                  {tab === t && <span className="absolute inset-x-0 -bottom-px h-0.5" style={{ background: 'var(--accent)' }} />}
+                </button>
+              ))}
+              {brief && <span className="ml-auto pb-2 text-[11px]" style={{ color: 'var(--muted)' }}>{doneCount} ticked</span>}
+            </div>
+            {brief ? (
+              <ul className="max-h-[262px] divide-y overflow-auto">
+                {visibleDims.map((d) => (
+                  <li key={d.key}>
+                    <label className="flex cursor-pointer items-start gap-3 py-2.5" style={{ borderColor: 'var(--line)' }}>
+                      <input type="checkbox" checked={!!checked[d.key]} onChange={(e) => setChecked((c) => ({ ...c, [d.key]: e.target.checked }))}
+                        className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer rounded" style={{ accentColor: 'var(--accent)' }} />
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-xs font-bold leading-tight ${checked[d.key] ? 'line-through opacity-50' : ''}`}>{d.label}</span>
+                        <span className="block truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+                          {d.status === 'confirmed' ? '✓ ' + (d.evidence || 'confirmed in brief') : d.status === 'unclear' ? `“${d.evidence}” — ${d.question}` : d.question}
+                        </span>
+                      </span>
+                      <span className="flex-shrink-0 text-[10px] font-black uppercase tracking-wider" style={{ color: STATUS_TX[d.status] }}>{d.status}</span>
+                    </label>
+                  </li>
+                ))}
+                {visibleDims.length === 0 && <li className="py-3 text-xs" style={{ color: 'var(--muted)' }}>Nothing here — everything in this category is covered.</li>}
+              </ul>
+            ) : (
+              <p className="border-b border-dashed py-6 text-center text-xs" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+                Colour? Motion? Mobile-first or desktop-first? Menu prices and photos? Each prerequisite lands in its own tab once you generate.
+              </p>
+            )}
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--line)' }}>
+              <div className="h-full rounded-full transition-all duration-500" style={{ width: (brief ? brief.score : 0) + '%', background: 'linear-gradient(90deg,var(--accent),var(--accent-2))' }} />
+            </div>
+            <p className="mt-1.5 text-[11px]" style={{ color: 'var(--muted)' }}>{brief ? `Readiness ${brief.score}/100 — ${scoreLabel}. Build starts only after the client approves.` : 'Readiness appears after analysis.'}</p>
+          </section>
+        </div>
+
+        {/* ================= ROW 3 — Questions (letter) / Corrected prompt (file) ================= */}
+        <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
+          <section>
+            <SectionHead n="Step 4 · Ask" title="Questions for the client" sub="a ready-to-send message — paste, don’t rewrite" right={
+              brief ? <button onClick={() => copy('msg', brief.clientMessage)} className="flex-shrink-0 text-xs font-bold hover:opacity-70" style={{ color: 'var(--accent)' }}>{copied === 'msg' ? 'Copied ✓' : 'Copy message'}</button> : undefined
+            } />
+            {brief ? (
+              <>
+                <ol className="divide-y" style={{ borderColor: 'var(--line)' }}>
+                  {brief.questions.map((q, i) => (
+                    <li key={i} className="flex items-start gap-3 py-2 text-[13px] leading-snug" style={{ borderColor: 'var(--line)' }}>
+                      <span className="font-display mt-0.5 text-xs font-black" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>{q}
+                    </li>
+                  ))}
+                  {brief.questions.length === 0 && <li className="py-3 text-xs" style={{ color: 'var(--muted)' }}>Nothing left to ask — the brief is complete.</li>}
+                </ol>
+                <div className="mt-4 border-l-2 pl-4 font-serif text-[13px] italic leading-relaxed" style={{ borderColor: 'var(--accent)', color: 'var(--muted)' }}>
+                  {brief.clientMessage.split('\n').slice(0, 3).map((l, i) => <p key={i}>{l}</p>)}
+                  <p className="mt-1 not-italic">…full message is one click away ↑</p>
+                </div>
+              </>
+            ) : (
+              <p className="border-y border-dashed py-6 text-xs leading-relaxed" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+                After analysis you get a polite, human message to paste straight to the client — then paste their reply into step 1 and rebuild.
+              </p>
+            )}
+          </section>
+
+          <section>
+            <SectionHead n="Step 5 · Approve" title="Corrected prompt" sub="blanks, not guesses — send back for sign-off" right={
+              brief ? <button onClick={() => copy('prompt', brief.correctedPrompt)} className="flex-shrink-0 text-xs font-bold hover:opacity-70" style={{ color: 'var(--accent)' }}>{copied === 'prompt' ? 'Copied ✓' : 'Copy prompt'}</button> : undefined
+            } />
+            {brief ? (
+              <pre className="max-h-[300px] overflow-auto whitespace-pre-wrap border-t-2 pt-3 font-mono text-[11.5px] leading-relaxed" style={{ borderColor: 'var(--ink)', color: 'var(--ink)' }}>{brief.correctedPrompt}</pre>
+            ) : (
+              <p className="border-y border-dashed py-6 text-xs leading-relaxed" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+                A clean, structured version of the request: confirmed facts stay, vague words become [CLARIFY], unknowns become [TO BE CONFIRMED] until the client answers.
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* ================= Actions ================= */}
+        <div className="mt-10 flex flex-wrap items-center gap-3 border-t pt-5" style={{ borderColor: 'var(--line)' }}>
+          <button onClick={() => brief && copy('md', '# BriefReady — Corrected Prompt\n\n' + brief.correctedPrompt + '\n\n---\nQuestions:\n' + brief.questions.map((q, i) => `${i + 1}. ${q}`).join('\n') + '\n\n[Attach the concept preview image — use “Download preview PNG” above and attach it to this message.]')}
+            disabled={!brief} className="btn-primary flex min-w-[220px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:opacity-50">
+            {copied === 'md' ? 'Copied ✓' : 'Copy full brief + questions'}
+          </button>
+          <button onClick={() => brief && copy('orig', brief.originalRequest)} disabled={!brief}
+            className="flex min-w-[190px] flex-1 items-center justify-center gap-2 rounded-full border px-5 py-3 text-sm font-bold disabled:opacity-50" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+            <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            Copy original request
+          </button>
+          <span className="text-[11px]" style={{ color: 'var(--muted)' }}>Paste → check → ask → paste answers → rebuild → approve → build.</span>
+        </div>
+      </main>
+
+      <footer className="relative z-10 border-t py-4 text-center text-xs" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+        BriefReady — Project Scoping, Made Honest · OG card design saved in <span className="font-mono">versions/og-cards-2026-12-21/</span>
+      </footer>
+    </div>
+  )
+}
