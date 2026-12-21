@@ -46,13 +46,30 @@ const find = (re: RegExp, t: string) => (t.match(re) || [''])[0]
 const money = (t: string) => find(/[$₹€£]\s?[\d,]+(?:\.\d+)?[kK]?(?:\s?(?:usd|inr|rs\.?|lakh|dollars?))?/i, t)
 
 /* Minimum-detail gate: one letter / a few stray words are NOT a client brief.
-   Analysis only runs on a real message (a sentence or two about the site). */
+   Analysis only runs on a real message (a sentence or two about the site).
+   Gibberish fails the recognized-word check: most words must be real English
+   (or web vocabulary, numbers, or capitalized brand/proper nouns). */
+const REAL_WORDS = new Set((
+  'the a an and or for with to of in on by our we you will can need needs want wants make build building built create design develop ' +
+  'website web site page pages home about services service contact form menu shop store online order ordering price prices photo photos image images logo content text copy writing budget around cost timeline deadline launch live week weeks month months days date day soon quickly fast simple modern clean premium professional looking look feel looks style color colour colors theme dark light mode font fonts animation animations mobile desktop responsive friendly user users customers client clients business company brand name named called cafe restaurant food items item products product sell selling buy booking book appointment salon clinic course courses learning learn students teacher training portfolio work works gallery project projects blog news story stories article articles newsletter signup login account dashboard analytics data report reports team seats pricing plan plans features feature include includes including add adding using use used based wanted like similar reference references link links social media whatsapp email phone map address location hours open reservation reservations table tables dishes dish coffee tea cake pizza burger pasta salad room rooms list catalog catalogue stock delivery pickup payment payments upi card cash offline first second third new latest own ready have has had are is was were be been being this that these those it its from at as if but not no yes please thanks thank hello hi my me us get getting got one two three four five six seven eight nine ten hundred thousand lakh flexible ideally today launch launching date fixed final exact exactly short long need needs'
+).split(' '))
+;[...COLORS, ...FEATURES, ...PAGES, ...VAGUE, ...FOOD, ...SHOPITEMS].forEach((w) => REAL_WORDS.add(w))
+
 function isUsableRequest(text: string): boolean {
-  const words = text.trim().split(/\s+/).filter(Boolean)
-  const meaningful = words.filter((w) => w.replace(/[^A-Za-z]/g, '').length >= 3)
-  return text.trim().length >= 40 && words.length >= 8 && meaningful.length >= 5
+  const trimmed = text.trim()
+  const words = trimmed.split(/\s+/).filter(Boolean)
+  if (trimmed.length < 40 || words.length < 8) return false
+  let recognized = 0
+  let meaningful = 0
+  words.forEach((raw, idx) => {
+    const w = raw.toLowerCase().replace(/[^a-z'-]/g, '')
+    if (w.length >= 3) meaningful++
+    const proper = /^[A-Z]/.test(raw) && idx > 0 && !/[.!?]\s*$/.test(words[idx - 1] || '')
+    if (REAL_WORDS.has(w) || /^\$?\d/.test(raw) || proper) recognized++
+  })
+  return meaningful >= 5 && recognized >= Math.max(6, Math.ceil(words.length * 0.7))
 }
-const TOO_SHORT_MSG = 'That is too little to analyse — the preview would be guessing. Paste the client\'s actual message: what the site is for, a few pages or features, and budget or timeline if they mentioned them.'
+const TOO_SHORT_MSG = 'That looks too short or garbled to analyse — the preview would just be guessing. Paste the client\'s actual message: what the site is for, a few pages or features, and budget or timeline if they mentioned them.'
 
 function detectBrand(req: string): string {
   const lead = req.match(/(?:named|brand|called|agency|studio|site|for|from|by|our)\s+['"]?([A-Z][A-Za-z0-9&]*(?:\s+[A-Z][A-Za-z0-9&]*)?)/)
@@ -588,6 +605,19 @@ export default function App() {
   const applyTheme = (id: string) => { setTheme(id); try { localStorage.setItem('br_theme', id) } catch { /* ignore */ } }
 
   const previewRef = useRef<HTMLDivElement>(null)
+  const previewBlobRef = useRef<Blob | null>(null)
+
+  /* Pre-render the preview image as soon as a brief exists (and on theme change),
+     so “Copy preview image” can write it synchronously inside the click gesture —
+     awaiting a fresh render first loses the browser's user-activation window. */
+  useEffect(() => {
+    if (!brief || !previewRef.current) return
+    let live = true
+    toBlob(previewRef.current, { pixelRatio: 2, cacheBust: true })
+      .then((b) => { if (live && b) previewBlobRef.current = b })
+      .catch(() => { /* download path will render on demand */ })
+    return () => { live = false }
+  }, [brief, theme])
 
   const runAnalysis = (withAnswers = false) => {
     const combined = withAnswers && answers.trim() ? request + '\n' + answers : request
@@ -624,15 +654,17 @@ export default function App() {
   const copyPreviewImage = async () => {
     if (!previewRef.current) return
     const node = previewRef.current
-    // Modern path: call clipboard.write() synchronously inside the click (keeping the
-    // browser's user-activation permission) and hand it a Promise<Blob> that resolves
-    // once the preview has rendered. Awaiting the render first loses activation and
-    // the write gets rejected — which previously fell through to a download.
+    // Fast path: the blob was pre-rendered when the preview appeared, so the clipboard
+    // write happens synchronously inside the click with an already-ready Blob.
     try {
       if ('ClipboardItem' in window && navigator.clipboard?.write) {
-        const blobPromise = toBlob(node, { pixelRatio: 2, cacheBust: true })
-          .then((b) => { if (!b) throw new Error('render failed'); return b })
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })])
+        const data = previewBlobRef.current
+          || toBlob(node, { pixelRatio: 2, cacheBust: true }).then((b) => {
+            if (!b) throw new Error('render failed')
+            previewBlobRef.current = b
+            return b
+          })
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': data })])
         copy('img', 'preview image')
         return
       }
@@ -656,6 +688,10 @@ export default function App() {
       img.remove()
       if (ok) { copy('img', 'preview image'); return }
     } catch { /* last resort below */ }
+    // Everything was blocked (common in embedded side-panel webviews):
+    // say so on the button instead of silently downloading, then download as the fallback.
+    setCopied('fail')
+    setTimeout(() => setCopied(''), 2600)
     downloadPreview()
   }
 
@@ -1523,7 +1559,7 @@ export default function App() {
                   </button>
                   <button onClick={copyPreviewImage} className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
                     <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" cls="h-3.5 w-3.5" />
-                    {copied === 'img' ? 'Copied ✓ — paste it anywhere' : 'Copy preview image'}
+                    {copied === 'img' ? 'Copied ✓ — paste it anywhere' : copied === 'fail' ? 'Copy blocked — use Download PNG' : 'Copy preview image'}
                   </button>
                   <span className="text-[12px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
                 </div>
