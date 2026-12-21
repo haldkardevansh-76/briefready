@@ -418,8 +418,8 @@ export default function App() {
 
   const previewRef = useRef<HTMLDivElement>(null)
 
-  const runAnalysis = (withAnswers = false, textOverride?: string) => {
-    const combined = textOverride ?? (withAnswers && answers.trim() ? request + '\n' + answers : request)
+  const runAnalysis = (withAnswers = false) => {
+    const combined = withAnswers && answers.trim() ? request + '\n' + answers : request
     if (!combined.trim()) return
     setLoading(true)
     setTimeout(() => {
@@ -430,8 +430,9 @@ export default function App() {
 
   const copy = (label: string, text: string) => { navigator.clipboard?.writeText(text); setCopied(label); setTimeout(() => setCopied(''), 1800) }
 
-  /* One-click demo: load a sample request and generate its preview immediately */
-  const loadSample = (text: string) => { setRequest(text); runAnalysis(false, text) }
+  /* Demo chip: only paste the sample into the box — never auto-analyse.
+     Nothing runs until the user presses Generate Brief. */
+  const loadSample = (text: string) => { setRequest(text) }
 
   /* Export the live preview as an attachable image (PNG download / clipboard paste) */
   const previewFileName = () =>
