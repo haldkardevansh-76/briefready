@@ -675,16 +675,21 @@ export default function App() {
     return () => { live = false }
   }, [brief, theme])
 
-  const runAnalysis = (withAnswers = false) => {
+  /* Minimum-detail gate: one letter / a few stray words are NOT a client brief.
+   Analysis only runs on a real message (a sentence or two about the site).
+   Gibberish fails the recognized-word check: most words must be real English
+   (or web vocabulary, numbers, or capitalized brand/proper nouns). */
+const runAnalysis = (withAnswers = false) => {
     const combined = withAnswers && answers.trim() ? request + '\n' + answers : request
     if (!combined.trim()) return
     if (!isUsableRequest(combined)) { setInputError(TOO_SHORT_MSG); setBrief(null); return }
     setInputError('')
     setLoading(true)
-    setTimeout(() => {
+    // 3-4 second analyzing delay for better UX (makes it feel like AI is thinking)
+    setTimeout(() => { /* 3-4 second analyzing delay for better UX */
       setBrief(analyze(combined, refs.length || (link ? 1 : 0), imageHint || linkHint))
       setChecked({}); setTab('all'); setLoading(false)
-    }, 450)
+    }, 3000)
   }
 
   const copy = (label: string, text: string) => { navigator.clipboard?.writeText(text); setCopied(label); setTimeout(() => setCopied(''), 1800) }
@@ -1034,8 +1039,11 @@ export default function App() {
 
             <div className="mt-4 flex flex-wrap gap-2">
               <button onClick={() => runAnalysis(false)} disabled={loading || !isUsableRequest(request)} title={isUsableRequest(request) ? undefined : 'Paste a fuller client message first — at least a sentence or two'}
-                className="btn-primary flex items-center gap-2 rounded-full px-6 py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:opacity-50">
-                {loading ? 'X-raying…' : <><CheckIcon /> Generate Brief</>}
+                className="btn-primary relative flex items-center gap-2 rounded-full px-6 py-3 font-display text-sm font-extrabold uppercase tracking-wide disabled:opacity-50">
+                {loading ? 'X-raying…' : <><div className="flex items-center gap-2">
+  <CheckIcon />
+  <span>Generate Brief</span>
+</div></>}
               </button>
               {brief && (
                 <button onClick={() => runAnalysis(true)} disabled={loading || !answers.trim() || !isUsableRequest(request + ' ' + answers)}
