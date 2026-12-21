@@ -499,7 +499,7 @@ export default function App() {
   const SectionHead = ({ n, title, sub, right }: { n: string; title: string; sub?: string; right?: ReactNode }) => (
     <div className="mb-3 flex items-end justify-between gap-3 border-t-2 pt-3" style={{ borderColor: 'var(--ink)' }}>
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>{n}</p>
+        <p className="text-[11px] font-black uppercase tracking-[0.18em]" style={{ color: 'var(--accent)' }}>{n}</p>
         <h3 className="font-display text-lg font-extrabold tracking-tight leading-none mt-0.5">{title}</h3>
         {sub && <p className="mt-1 text-xs" style={{ color: 'var(--muted)' }}>{sub}</p>}
       </div>
@@ -526,7 +526,7 @@ export default function App() {
             <div className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--accent-ink)]" style={{ background: 'var(--accent)', boxShadow: '0 8px 22px -8px var(--glow)' }}><SparkLogo /></div>
             <div>
               <h1 className="font-display text-base font-extrabold leading-none tracking-tight">BriefReady</h1>
-              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Project Scoping, Made Honest</p>
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'var(--muted)' }}>Project Scoping, Made Honest</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -552,7 +552,7 @@ export default function App() {
                 <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full border-2 text-xs font-black" style={active ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)' } : { borderColor: 'var(--line)', color: 'var(--muted)' }}>{s.n}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-xs font-extrabold leading-tight">{s.t}</span>
-                  <span className="block truncate text-[10px]" style={{ color: 'var(--muted)' }}>{s.s}</span>
+                  <span className="block truncate text-[11px]" style={{ color: 'var(--muted)' }}>{s.s}</span>
                 </span>
                 {i < STEPS.length - 1 && <span className="ml-auto hidden text-xs sm:block" style={{ color: 'var(--muted)' }}>→</span>}
               </div>
@@ -565,7 +565,7 @@ export default function App() {
             <h2 className="font-display text-2xl font-extrabold tracking-tight">Paste. <span className="glow-word">Attach.</span> Check. Ask. Approve.</h2>
             <p className="mt-1 max-w-2xl text-sm" style={{ color: 'var(--muted)' }}>Paste the client&rsquo;s raw request, attach inspiration, and BriefReady marks up every word — then builds a matching preview before you write a line of code.</p>
           </div>
-          <div className="flex items-center gap-3 text-[11px]" style={{ color: 'var(--muted)' }}>
+          <div className="flex items-center gap-3 text-[12px]" style={{ color: 'var(--muted)' }}>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(16,185,129,.45)' }} />said</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(245,158,11,.5)' }} />vague</span>
             <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgba(244,63,94,.45)' }} />possible typo</span>
@@ -586,10 +586,10 @@ export default function App() {
 
             {/* Demo samples — one click loads + generates a different preview archetype */}
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--muted)' }}>Judge demos:</span>
+              <span className="text-[11px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--muted)' }}>Judge demos:</span>
               {SAMPLES.map((s) => (
                 <button key={s.kind} onClick={() => loadSample(s.text)} title={s.text}
-                  className="rounded-full border px-3 py-1.5 text-[11px] font-bold transition-all hover:-translate-y-0.5"
+                  className="rounded-full border px-3 py-1.5 text-[12px] font-bold transition-all hover:-translate-y-0.5"
                   style={request === s.text ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: 'var(--accent-ink)' } : { borderColor: 'var(--line)', background: 'var(--surface)', color: 'var(--muted)' }}>
                   {s.label}
                 </button>
@@ -610,7 +610,7 @@ export default function App() {
             {refs.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-2">
                 {refs.map((r) => (
-                  <span key={r.id} className="flex max-w-[240px] items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-medium" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
+                  <span key={r.id} className="flex max-w-[240px] items-center gap-2 rounded-full border px-2.5 py-1 text-[12px] font-medium" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
                     {r.type === 'image' ? <img src={r.data} alt={r.name} className="h-5 w-5 rounded-full object-cover" /> : <Icon d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" cls="h-3.5 w-3.5 flex-shrink-0" />}
                     <span className="truncate">{r.name}</span>
                     <button onClick={() => setRefs((prev) => prev.filter((x) => x.id !== r.id))} className="opacity-40 hover:opacity-100" aria-label={'Remove ' + r.name}>✕</button>
@@ -622,11 +622,11 @@ export default function App() {
             {/* X-ray as a marked-up document sheet (single sheet, not a card grid) */}
             {request.trim() && (
               <div className="mt-5 shadow-md" style={{ background: 'var(--surface)', borderLeft: '4px solid var(--accent)', padding: '14px 16px 12px 20px' }}>
-                <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
+                <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[0.16em]" style={{ color: 'var(--accent)' }}>
                   <Icon d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" cls="h-3.5 w-3.5" /> X-ray — every word checked
                 </p>
                 <p className="max-h-28 overflow-auto whitespace-pre-wrap text-[13px] leading-[1.7]">{renderXray(request)}</p>
-                <p className="mt-2 border-t pt-2 text-[11px]" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
+                <p className="mt-2 border-t pt-2 text-[12px]" style={{ borderColor: 'var(--line)', color: 'var(--muted)' }}>
                   {brief ? `${counts.confirmed} said · ${counts.unclear} unclear · ${counts.missing} missing — score ${brief.score}/100` : 'Press Generate to score this brief.'}
                 </p>
               </div>
@@ -651,48 +651,48 @@ export default function App() {
               <textarea rows={3} value={answers} onChange={(e) => setAnswers(e.target.value)}
                 className="w-full resize-none rounded-xl border p-3 text-sm outline-none" style={{ borderColor: 'var(--line)', background: 'var(--bg-2)' }}
                 placeholder="After you send the questions, paste what the client replies here (colours, pages, menu prices…) then press “Rebuild from answers”." aria-label="Client answers" />
-              <button onClick={() => setAnswers(SAMPLE_ANSWERS)} className="mt-1 text-[11px] font-bold hover:opacity-70" style={{ color: 'var(--accent)' }}>Load sample answers</button>
+              <button onClick={() => setAnswers(SAMPLE_ANSWERS)} className="mt-1 text-[12px] font-bold hover:opacity-70" style={{ color: 'var(--accent)' }}>Load sample answers</button>
             </div>
           </section>
 
           {/* Preview — full-bleed canvas, no surrounding card */}
           <section>
             <SectionHead n="Step 3 · Preview" title={brief ? `Preview — ${pv?.archetype.toUpperCase()} layout` : 'Preview'} sub="a different structure for every kind of request — only what’s true" right={
-              brief ? <span className="flex-shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{pv?.siteName}</span> : undefined
+              brief ? <span className="flex-shrink-0 rounded-full px-2.5 py-1 text-[12px] font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{pv?.siteName}</span> : undefined
             } />
             {brief && pv ? (
               <>
                 <div ref={previewRef} className="overflow-hidden rounded-xl border shadow-lg" style={{ borderColor: 'var(--line)' }}>
                   <div className="flex items-center gap-1.5 border-b px-3 py-2" style={{ background: 'var(--bg-2)', borderColor: 'var(--line)' }}>
                     <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                    <span className="ml-2 flex-1 truncate rounded-md px-2.5 py-1 font-mono text-[10px]" style={{ background: 'var(--surface)', color: 'var(--muted)' }}>https://{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
+                    <span className="ml-2 flex-1 truncate rounded-md px-2.5 py-1 font-mono text-[11px]" style={{ background: 'var(--surface)', color: 'var(--muted)' }}>https://{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
                   </div>
 
                   {pv.archetype === 'saas' && pv.variant === 0 && (
                   <div className="flex bg-slate-950 text-white">
                     <aside className="flex w-28 flex-shrink-0 flex-col border-r border-slate-800 p-3">
                       <div className="mb-4 flex items-center gap-1.5">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] font-black text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>
-                        <span className="truncate text-[11px] font-bold">{pv.siteName}</span>
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] font-black text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>
+                        <span className="truncate text-[12px] font-bold">{pv.siteName}</span>
                       </div>
                       {['Overview', 'Analytics', 'Reports', 'Settings'].map((n, i) => (
-                        <span key={n} className="mb-0.5 rounded-md px-2 py-1.5 text-[10px] font-semibold" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { color: '#94a3b8' }}>{n}</span>
+                        <span key={n} className="mb-0.5 rounded-md px-2 py-1.5 text-[11px] font-semibold" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { color: '#94a3b8' }}>{n}</span>
                       ))}
-                      <span className="mt-auto truncate text-[9px] text-slate-500">admin@{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
+                      <span className="mt-auto truncate text-[10px] text-slate-500">admin@{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
                     </aside>
                     <div className="min-w-0 flex-1 p-4">
                       <div className="mb-3 flex items-center justify-between">
                         <div>
-                          <p className="text-[9px] font-mono tracking-widest text-emerald-400">● SYSTEMS ACTIVE</p>
+                          <p className="text-[10px] font-mono tracking-widest text-emerald-400">● SYSTEMS ACTIVE</p>
                           <h4 className="font-display text-base font-bold leading-tight">{pv.heroTitle}</h4>
                         </div>
-                        <span className="rounded-full px-2.5 py-1 text-[10px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                        <span className="rounded-full px-2.5 py-1 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                       </div>
                       <div className="grid grid-cols-3 divide-x divide-slate-800 border-y border-slate-800 py-3">
                         {pv.sections.map((s, i) => (
                           <div key={i} className="px-3 first:pl-0">
                             <p className="font-display text-lg font-extrabold leading-none">{['24,810', '98.2%', '3.2s'][i] || '—'}</p>
-                            <p className="mt-1 truncate text-[10px] text-slate-400">{s.title} · <span style={{ color: 'var(--accent)' }}>{s.badge}</span></p>
+                            <p className="mt-1 truncate text-[11px] text-slate-400">{s.title} · <span style={{ color: 'var(--accent)' }}>{s.badge}</span></p>
                           </div>
                         ))}
                       </div>
@@ -703,11 +703,11 @@ export default function App() {
                       </div>
                       <ul className="mt-3 divide-y divide-slate-800">
                         {pv.sections.map((s, i) => (
-                          <li key={i} className="flex items-center gap-2 py-1.5 text-[10px]">
+                          <li key={i} className="flex items-center gap-2 py-1.5 text-[11px]">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--accent)' }} />
                             <span className="font-semibold">{s.title}</span>
                             <span className="truncate text-slate-500">{s.desc}</span>
-                            <span className="ml-auto font-mono text-[9px] uppercase text-slate-400">{s.badge}</span>
+                            <span className="ml-auto font-mono text-[10px] uppercase text-slate-400">{s.badge}</span>
                           </li>
                         ))}
                       </ul>
@@ -718,18 +718,18 @@ export default function App() {
                 {pv.archetype === 'editorial' && pv.variant === 0 && (
                   <div className="bg-[#fdfbf7] px-6 py-5 text-[#1a1712]">
                     <div className="text-center">
-                      <p className="text-[9px] font-bold uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>Est. 2026 · Independent publishing</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>Est. 2026 · Independent publishing</p>
                       <h4 className="font-serif mt-1 text-3xl font-black tracking-tight">{pv.siteName}</h4>
                       <div className="mt-2 border-y-4 border-double py-1" style={{ borderColor: '#1a1712' }}>
-                        <p className="flex items-center justify-between text-[9px] uppercase tracking-widest opacity-60">
+                        <p className="flex items-center justify-between text-[10px] uppercase tracking-widest opacity-60">
                           <span>Vol. IV · No. 04</span><span>{pv.tagline}</span><span>{pv.nav.join(' · ')}</span>
                         </p>
                       </div>
                     </div>
                     <div className="mt-4">
                       <h3 className="font-serif text-2xl font-black leading-tight">{pv.heroTitle}</h3>
-                      <p className="mt-1 text-[10px] uppercase tracking-widest opacity-50">By the Editors · 6 min read</p>
-                      <p className="mt-2 columns-2 gap-5 font-serif text-[11px] italic leading-relaxed opacity-75">{pv.heroSub} Our correspondents spent the season inside studios and newsrooms to bring you this issue.</p>
+                      <p className="mt-1 text-[11px] uppercase tracking-widest opacity-50">By the Editors · 6 min read</p>
+                      <p className="mt-2 columns-2 gap-5 font-serif text-[12px] italic leading-relaxed opacity-75">{pv.heroSub} Our correspondents spent the season inside studios and newsrooms to bring you this issue.</p>
                     </div>
                     <ul className="mt-4 divide-y" style={{ borderColor: '#e2dcd0' }}>
                       {pv.sections.map((s, i) => (
@@ -737,33 +737,33 @@ export default function App() {
                           <span className="h-11 w-16 flex-shrink-0 rounded-sm transition-transform duration-300 group-hover:scale-[1.03]" style={{ background: s.hue }} />
                           <span className="min-w-0">
                             <span className="block font-serif text-[13px] font-bold leading-snug">{s.title}</span>
-                            <span className="block truncate text-[10px] opacity-60">{s.desc}</span>
+                            <span className="block truncate text-[11px] opacity-60">{s.desc}</span>
                           </span>
                           <span className="ml-auto font-serif text-lg leading-none opacity-30">→</span>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-3 text-center text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                    <p className="mt-3 text-center text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
                   </div>
                 )}
 
                 {pv.archetype === 'portfolio' && pv.variant === 0 && (
                   <div className="bg-zinc-950 px-5 py-5 text-zinc-100">
-                    <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+                    <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-widest text-zinc-500">
                       <span>Studio // {pv.siteName}</span><span style={{ color: 'var(--accent)' }}>[ Available for hire ]</span>
                     </div>
                     <h4 className="font-display mt-5 text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
                     <p className="mt-2 max-w-[80%] text-xs leading-relaxed text-zinc-400">{pv.heroSub}</p>
                     <div className="relative mt-4 h-32 overflow-hidden rounded-md" style={{ background: 'linear-gradient(120deg,#18181b 0%,#27272a 55%,var(--accent) 130%)' }}>
-                      <span className="absolute bottom-3 left-3 font-mono text-[10px] uppercase tracking-widest text-white/80">{pv.tagline}</span>
+                      <span className="absolute bottom-3 left-3 font-mono text-[11px] uppercase tracking-widest text-white/80">{pv.tagline}</span>
                       <span className="absolute right-3 top-3 font-display text-5xl font-black text-white/10">01</span>
                     </div>
                     <ul className="mt-3 divide-y divide-zinc-800">
                       {pv.sections.map((s, i) => (
                         <li key={i} className="group flex items-baseline gap-3 py-2">
-                          <span className="font-mono text-[10px] font-bold" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
+                          <span className="font-mono text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
                           <span className="text-xs font-bold transition-transform duration-300 group-hover:translate-x-1">{s.title}</span>
-                          <span className="ml-auto truncate text-[10px] text-zinc-500">{s.desc}</span>
+                          <span className="ml-auto truncate text-[11px] text-zinc-500">{s.desc}</span>
                         </li>
                       ))}
                     </ul>
@@ -774,15 +774,15 @@ export default function App() {
                   <div className="bg-white px-5 py-4 text-stone-900">
                     <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
                       <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
-                      <span className="flex items-center gap-3 text-[10px] font-semibold text-stone-500">{pv.nav.join('  ')}<span className="rounded-full px-2 py-0.5 text-white" style={{ background: 'var(--accent)' }}>Bag · 0</span></span>
+                      <span className="flex items-center gap-3 text-[11px] font-semibold text-stone-500">{pv.nav.join('  ')}<span className="rounded-full px-2 py-0.5 text-white" style={{ background: 'var(--accent)' }}>Bag · 0</span></span>
                     </div>
                     <div className="mt-3 flex items-end justify-between gap-4">
                       <div>
-                        <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
                         <h4 className="font-display mt-1 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                        <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                        <p className="mt-1 text-[12px] text-stone-500">{pv.heroSub}</p>
                       </div>
-                      <span className="flex-shrink-0 rounded-full px-3.5 py-2 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="flex-shrink-0 rounded-full px-3.5 py-2 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                     </div>
                     <ul className="mt-3 divide-y" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
@@ -790,14 +790,14 @@ export default function App() {
                           <span className="h-11 w-11 flex-shrink-0 rounded-md transition-transform duration-300 group-hover:scale-105" style={{ background: s.hue }} />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-bold">{s.title}</span>
-                            <span className="block truncate text-[10px] text-stone-500">{s.desc}</span>
+                            <span className="block truncate text-[11px] text-stone-500">{s.desc}</span>
                           </span>
                           <span className="text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
-                          <button type="button" className="rounded-full border px-2.5 py-1 text-[10px] font-bold transition-colors" style={{ borderColor: 'var(--line)' }}>Add +</button>
+                          <button type="button" className="rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors" style={{ borderColor: 'var(--line)' }}>Add +</button>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 text-center text-[9px] uppercase tracking-widest text-stone-400">Free returns · Secure checkout · 2-year warranty</p>
+                    <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-stone-400">Free returns · Secure checkout · 2-year warranty</p>
                   </div>
                 )}
 
@@ -805,9 +805,9 @@ export default function App() {
                   <div className="bg-[#fdfaf3] px-7 py-6 text-stone-900">
                     <div className="text-center">
                       <h4 className="font-serif text-2xl font-black tracking-tight">{pv.siteName}</h4>
-                      <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.35em]" style={{ color: 'var(--accent)' }}>— Menu —</p>
+                      <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.35em]" style={{ color: 'var(--accent)' }}>— Menu —</p>
                       <div className="mx-auto mt-2 h-px w-12" style={{ background: 'var(--accent)' }} />
-                      <p className="mt-2 text-[10px] uppercase tracking-widest text-stone-400">{pv.tagline}</p>
+                      <p className="mt-2 text-[11px] uppercase tracking-widest text-stone-400">{pv.tagline}</p>
                     </div>
                     <p className="mt-3 text-center font-serif text-sm italic text-stone-600">{pv.heroSub}</p>
                     <ul className="mt-4">
@@ -818,13 +818,13 @@ export default function App() {
                             <span className="flex-1 border-b border-dotted" style={{ borderColor: '#a8a29e' }} />
                             <span className="font-mono text-xs font-bold" style={{ color: 'var(--accent)' }}>{s.price}</span>
                           </div>
-                          <p className="mt-0.5 font-serif text-[10px] italic text-stone-500">{s.desc}</p>
+                          <p className="mt-0.5 font-serif text-[11px] italic text-stone-500">{s.desc}</p>
                         </li>
                       ))}
                     </ul>
                     <div className="mt-3 border-t pt-3 text-center" style={{ borderColor: '#e7e2d5' }}>
-                      <span className="inline-block rounded-full px-5 py-2 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
-                      <p className="mt-2 text-[9px] uppercase tracking-widest text-stone-400">{pv.nav.join(' · ')}</p>
+                      <span className="inline-block rounded-full px-5 py-2 text-[12px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <p className="mt-2 text-[10px] uppercase tracking-widest text-stone-400">{pv.nav.join(' · ')}</p>
                     </div>
                   </div>
                 )}
@@ -833,29 +833,29 @@ export default function App() {
                   <div className="bg-white px-6 py-5 text-slate-900">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-sm font-extrabold"><span className="h-5 w-5 rounded" style={{ background: 'var(--accent)' }} />{pv.siteName}</span>
-                      <span className="flex gap-3 text-[10px] font-medium text-slate-500">{pv.nav.join('  ')}</span>
+                      <span className="flex gap-3 text-[11px] font-medium text-slate-500">{pv.nav.join('  ')}</span>
                     </div>
                     <h4 className="font-display mt-6 max-w-[92%] text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
                     <p className="mt-1.5 max-w-[85%] text-xs leading-relaxed text-slate-500">{pv.heroSub}</p>
                     <div className="mt-4 flex gap-2">
-                      <span className="rounded-full px-4 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
-                      <span className="rounded-full border px-4 py-2 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Book a call</span>
+                      <span className="rounded-full px-4 py-2 text-[12px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="rounded-full border px-4 py-2 text-[12px] font-bold" style={{ borderColor: 'var(--line)' }}>Book a call</span>
                     </div>
                     <div className="mt-5 grid grid-cols-3 divide-x border-y py-3" style={{ borderColor: 'var(--line)' }}>
                       {[['12+', 'Years in business'], ['400+', 'Projects shipped'], ['98%', 'Clients who return']].map(([v, l]) => (
                         <div key={l} className="px-3 text-center first:pl-0">
                           <p className="font-display text-base font-extrabold" style={{ color: 'var(--accent)' }}>{v}</p>
-                          <p className="text-[9px] uppercase tracking-wider text-slate-400">{l}</p>
+                          <p className="text-[10px] uppercase tracking-wider text-slate-400">{l}</p>
                         </div>
                       ))}
                     </div>
                     <ul className="mt-2 divide-y" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
                         <li key={i} className="group flex items-start gap-3 py-2.5">
-                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold transition-transform duration-300 group-hover:scale-110" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
+                          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold transition-transform duration-300 group-hover:scale-110" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
                           <span>
                             <span className="block text-xs font-bold">{s.title}</span>
-                            <span className="block text-[10px] leading-relaxed text-slate-500">{s.desc}</span>
+                            <span className="block text-[11px] leading-relaxed text-slate-500">{s.desc}</span>
                           </span>
                         </li>
                       ))}
@@ -868,8 +868,8 @@ export default function App() {
                 {pv.archetype === 'saas' && pv.variant === 1 && (
                   <div className="bg-slate-950 p-5 text-white">
                     <div className="mb-4 flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
-                      <span className="flex gap-3 text-[10px] text-slate-400">{pv.nav.join('  ')}</span>
+                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
+                      <span className="flex gap-3 text-[11px] text-slate-400">{pv.nav.join('  ')}</span>
                     </div>
                     <h4 className="font-display text-lg font-bold leading-tight">{pv.heroTitle}</h4>
                     <div className="mt-4 flex items-center gap-5">
@@ -881,7 +881,7 @@ export default function App() {
                       </div>
                       <ul className="min-w-0 flex-1 divide-y divide-slate-800">
                         {pv.sections.map((s, i) => (
-                          <li key={i} className="flex items-center gap-2 py-1.5 text-[10px]">
+                          <li key={i} className="flex items-center gap-2 py-1.5 text-[11px]">
                             <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ background: ['var(--accent)', '#38bdf8', '#64748b'][i] || '#64748b' }} />
                             <span className="font-semibold">{s.title}</span>
                             <span className="truncate text-slate-500">{s.desc}</span>
@@ -890,7 +890,7 @@ export default function App() {
                         ))}
                       </ul>
                     </div>
-                    <p className="mt-3 text-[10px] text-slate-400">{pv.heroSub} <span className="font-bold text-white">{pv.ctaLabel} →</span></p>
+                    <p className="mt-3 text-[11px] text-slate-400">{pv.heroSub} <span className="font-bold text-white">{pv.ctaLabel} →</span></p>
                   </div>
                 )}
 
@@ -898,23 +898,23 @@ export default function App() {
                 {pv.archetype === 'saas' && pv.variant === 2 && (
                   <div className="bg-slate-950 p-5 text-white">
                     <div className="mb-3 flex items-center justify-between">
-                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[11px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
-                      <span className="font-mono text-[9px] uppercase tracking-widest text-emerald-400">● Live data</span>
+                      <span className="flex items-center gap-2 text-xs font-bold"><span className="flex h-6 w-6 items-center justify-center rounded-md text-[12px] text-white" style={{ background: 'var(--accent)' }}>{pv.siteName[0]}</span>{pv.siteName}</span>
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-400">● Live data</span>
                     </div>
                     <h4 className="font-display text-base font-bold">{pv.heroTitle}</h4>
-                    <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-slate-700 pb-1.5 text-[9px] font-bold uppercase tracking-widest text-slate-500">
+                    <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-slate-700 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                       <span>Metric</span><span className="w-20 text-right">Current</span><span className="w-16">Trend</span>
                     </div>
                     <ul className="divide-y divide-slate-800">
                       {pv.sections.map((s, i) => (
-                        <li key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2 text-[10px]">
+                        <li key={i} className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2 text-[11px]">
                           <span><span className="font-semibold">{s.title}</span> <span className="text-slate-500">— {s.desc}</span></span>
                           <span className="w-20 text-right font-mono font-bold">{['24,810', '98.2%', '3.2s'][i] || '—'}</span>
-                          <span className="flex w-16 items-center gap-1"><span className="h-1.5 flex-1 rounded-full bg-slate-800"><span className="block h-full rounded-full" style={{ width: ['76%', '92%', '58%'][i] || '50%', background: 'var(--accent)' }} /></span><span className="font-mono text-[9px] text-emerald-400">↑</span></span>
+                          <span className="flex w-16 items-center gap-1"><span className="h-1.5 flex-1 rounded-full bg-slate-800"><span className="block h-full rounded-full" style={{ width: ['76%', '92%', '58%'][i] || '50%', background: 'var(--accent)' }} /></span><span className="font-mono text-[10px] text-emerald-400">↑</span></span>
                         </li>
                       ))}
                     </ul>
-                    <span className="mt-3 inline-block rounded-lg px-3 py-1.5 text-[10px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    <span className="mt-3 inline-block rounded-lg px-3 py-1.5 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                   </div>
                 )}
 
@@ -922,14 +922,14 @@ export default function App() {
                 {pv.archetype === 'editorial' && pv.variant === 1 && (
                   <div className="bg-[#fdfbf7] p-5 text-[#1a1712]">
                     <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: '#e2dcd0' }}>
-                      <span className="text-[9px] font-bold uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</span>
-                      <span className="text-[9px] uppercase tracking-widest opacity-50">{pv.nav.join(' · ')}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</span>
+                      <span className="text-[10px] uppercase tracking-widest opacity-50">{pv.nav.join(' · ')}</span>
                     </div>
                     <div className="mt-4 grid grid-cols-5 gap-4">
                       <div className="col-span-3">
                         <h4 className="font-serif text-2xl font-black leading-[1.05]">{pv.heroTitle}</h4>
-                        <p className="mt-2 font-serif text-[11px] italic leading-relaxed opacity-70">{pv.heroSub}</p>
-                        <p className="mt-3 text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</p>
+                        <p className="mt-2 font-serif text-[12px] italic leading-relaxed opacity-70">{pv.heroSub}</p>
+                        <p className="mt-3 text-[11px] font-bold uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</p>
                       </div>
                       <div className="col-span-2 h-36 rounded-sm" style={{ background: 'linear-gradient(160deg,#d6d3d1,#78716c 60%,#44403c)' }} />
                     </div>
@@ -938,7 +938,7 @@ export default function App() {
                         <li key={i} className="flex items-baseline gap-3 py-2">
                           <span className="font-serif text-sm font-black" style={{ color: 'var(--accent)' }}>{String(i + 1).padStart(2, '0')}</span>
                           <span className="font-serif text-xs font-bold">{s.title}</span>
-                          <span className="truncate text-[10px] opacity-60">{s.desc}</span>
+                          <span className="truncate text-[11px] opacity-60">{s.desc}</span>
                         </li>
                       ))}
                     </ul>
@@ -948,26 +948,26 @@ export default function App() {
                 {/* ===== EDITORIAL C — newsletter digest ===== */}
                 {pv.archetype === 'editorial' && pv.variant === 2 && (
                   <div className="bg-white px-10 py-8 text-stone-900">
-                    <p className="text-center font-mono text-[9px] uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>— The digest —</p>
+                    <p className="text-center font-mono text-[10px] uppercase tracking-[0.3em]" style={{ color: 'var(--accent)' }}>— The digest —</p>
                     <h4 className="font-serif mt-2 text-center text-2xl font-black leading-tight">{pv.heroTitle}</h4>
-                    <p className="mx-auto mt-2 max-w-md text-center font-serif text-[11px] italic leading-relaxed text-stone-500">{pv.heroSub}</p>
+                    <p className="mx-auto mt-2 max-w-md text-center font-serif text-[12px] italic leading-relaxed text-stone-500">{pv.heroSub}</p>
                     <div className="mx-auto mt-4 h-px w-16" style={{ background: 'var(--accent)' }} />
                     <ul className="mx-auto mt-4 max-w-md space-y-3">
                       {pv.sections.map((s, i) => (
                         <li key={i} className="text-center">
                           <p className="font-serif text-sm font-bold">{s.title}</p>
-                          <p className="text-[10px] italic text-stone-500">{s.desc}</p>
+                          <p className="text-[11px] italic text-stone-500">{s.desc}</p>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-5 text-center text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                    <p className="mt-5 text-center text-[11px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
                   </div>
                 )}
 
                 {/* ===== PORTFOLIO B — light gallery split ===== */}
                 {pv.archetype === 'portfolio' && pv.variant === 1 && (
                   <div className="bg-[#faf9f6] p-5 text-zinc-900">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-widest text-zinc-400">
+                    <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-zinc-400">
                       <span>{pv.siteName}</span><span style={{ color: 'var(--accent)' }}>{pv.tagline}</span>
                     </div>
                     <div className="mt-4 grid grid-cols-3 gap-2">
@@ -978,14 +978,14 @@ export default function App() {
                       <div className="grid gap-2">
                         {pv.sections.slice(1, 3).map((s, i) => (
                           <div key={i} className="relative flex items-end overflow-hidden rounded-md p-2.5" style={{ background: s.hue, minHeight: 84 }}>
-                            <span className="text-[10px] font-bold text-white drop-shadow">{s.title}</span>
+                            <span className="text-[11px] font-bold text-white drop-shadow">{s.title}</span>
                           </div>
                         ))}
                       </div>
                     </div>
                     <div className="mt-3 flex items-end justify-between gap-4">
-                      <p className="max-w-[70%] text-[11px] leading-relaxed text-zinc-500">{pv.heroSub}</p>
-                      <span className="flex-shrink-0 text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</span>
+                      <p className="max-w-[70%] text-[12px] leading-relaxed text-zinc-500">{pv.heroSub}</p>
+                      <span className="flex-shrink-0 text-[11px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel} →</span>
                     </div>
                   </div>
                 )}
@@ -993,18 +993,18 @@ export default function App() {
                 {/* ===== PORTFOLIO C — typographic index only ===== */}
                 {pv.archetype === 'portfolio' && pv.variant === 2 && (
                   <div className="bg-zinc-950 px-6 py-6 text-zinc-100">
-                    <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">{pv.siteName} — Index · {pv.tagline}</p>
+                    <p className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">{pv.siteName} — Index · {pv.tagline}</p>
                     <h4 className="font-display mt-3 text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
                     <ul className="mt-5 divide-y divide-zinc-800 border-t border-zinc-800">
                       {pv.sections.map((s, i) => (
                         <li key={i} className="group flex items-baseline gap-3 py-3">
-                          <span className="font-mono text-[10px]" style={{ color: 'var(--accent)' }}>({i + 1})</span>
+                          <span className="font-mono text-[11px]" style={{ color: 'var(--accent)' }}>({i + 1})</span>
                           <span className="font-display text-lg font-extrabold tracking-tight transition-transform duration-300 group-hover:translate-x-1">{s.title}</span>
-                          <span className="ml-auto truncate text-[10px] text-zinc-500">{s.desc}</span>
+                          <span className="ml-auto truncate text-[11px] text-zinc-500">{s.desc}</span>
                         </li>
                       ))}
                     </ul>
-                    <p className="font-mono mt-3 text-[10px] uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
+                    <p className="font-mono mt-3 text-[11px] uppercase tracking-widest" style={{ color: 'var(--accent)' }}>{pv.ctaLabel}</p>
                   </div>
                 )}
 
@@ -1013,9 +1013,9 @@ export default function App() {
                   <div className="bg-white px-5 py-4 text-stone-900">
                     <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
                       <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
-                      <span className="text-[10px] uppercase tracking-widest text-stone-400">{pv.tagline}</span>
+                      <span className="text-[11px] uppercase tracking-widest text-stone-400">{pv.tagline}</span>
                     </div>
-                    <div className="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-4 border-b pb-1.5 text-[9px] font-bold uppercase tracking-widest text-stone-400" style={{ borderColor: 'var(--line)' }}>
+                    <div className="mt-3 grid grid-cols-[1fr_auto_auto_auto] gap-x-4 border-b pb-1.5 text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ borderColor: 'var(--line)' }}>
                       <span>Item</span><span className="w-14 text-right">Price</span><span className="w-16 text-right">Stock</span><span className="w-14" />
                     </div>
                     <ul className="divide-y" style={{ borderColor: 'var(--line)' }}>
@@ -1023,35 +1023,35 @@ export default function App() {
                         <li key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-x-4 py-2">
                           <span className="flex min-w-0 items-center gap-2.5">
                             <span className="h-8 w-8 flex-shrink-0 rounded-sm" style={{ background: s.hue }} />
-                            <span className="min-w-0"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[10px] text-stone-500">{s.desc}</span></span>
+                            <span className="min-w-0"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[11px] text-stone-500">{s.desc}</span></span>
                           </span>
                           <span className="w-14 text-right text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
-                          <span className="flex w-16 items-center justify-end gap-1 text-[10px] text-stone-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />In stock</span>
-                          <button type="button" className="w-14 rounded-full border py-1 text-[10px] font-bold" style={{ borderColor: 'var(--line)' }}>Add +</button>
+                          <span className="flex w-16 items-center justify-end gap-1 text-[11px] text-stone-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />In stock</span>
+                          <button type="button" className="w-14 rounded-full border py-1 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Add +</button>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-2 text-[9px] uppercase tracking-widest text-stone-400">{pv.heroSub} · {pv.ctaLabel}</p>
+                    <p className="mt-2 text-[10px] uppercase tracking-widest text-stone-400">{pv.heroSub} · {pv.ctaLabel}</p>
                   </div>
                 )}
 
                 {/* ===== SHOP C — featured drop ===== */}
                 {pv.archetype === 'shop' && pv.variant === 2 && (
                   <div className="bg-[#111110] text-white">
-                    <div className="flex items-center justify-between px-5 pt-4 text-[10px] font-bold uppercase tracking-widest text-white/60">
+                    <div className="flex items-center justify-between px-5 pt-4 text-[11px] font-bold uppercase tracking-widest text-white/60">
                       <span>{pv.siteName}</span><span>{pv.nav.join(' · ')}</span>
                     </div>
                     <div className="px-5 pb-5 pt-6">
-                      <p className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                      <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
                       <h4 className="font-display mt-1 max-w-[85%] text-3xl font-black leading-[0.95] tracking-tighter">{pv.heroTitle}</h4>
-                      <p className="mt-2 max-w-[75%] text-[11px] text-white/60">{pv.heroSub}</p>
+                      <p className="mt-2 max-w-[75%] text-[12px] text-white/60">{pv.heroSub}</p>
                       <div className="mt-4 flex h-28 items-end rounded-md p-3" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#333,#111)' }}>
-                        <span className="text-[10px] font-bold text-white drop-shadow">Featured — {pv.sections[0]?.title} · {pv.sections[0]?.price}</span>
+                        <span className="text-[11px] font-bold text-white drop-shadow">Featured — {pv.sections[0]?.title} · {pv.sections[0]?.price}</span>
                       </div>
-                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[10px] text-white/60">
+                      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-white/60">
                         {pv.sections.slice(1).map((s, i) => <li key={i}><b className="text-white">{s.title}</b> · {s.price}</li>)}
                       </ul>
-                      <span className="mt-4 inline-block rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="mt-4 inline-block rounded-full px-4 py-2 text-[11px] font-black uppercase tracking-widest text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                     </div>
                   </div>
                 )}
@@ -1061,43 +1061,43 @@ export default function App() {
                   <div className="bg-[#fdfaf3] px-5 py-4 text-stone-900">
                     <div className="flex items-center justify-between">
                       <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
-                      <span className="flex gap-1.5">{['All', 'Mains', 'Drinks'].map((c, i) => <span key={c} className="rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { border: '1px solid #e7e2d5', color: '#78716c' }}>{c}</span>)}</span>
+                      <span className="flex gap-1.5">{['All', 'Mains', 'Drinks'].map((c, i) => <span key={c} className="rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider" style={i === 0 ? { background: 'var(--accent)', color: '#fff' } : { border: '1px solid #e7e2d5', color: '#78716c' }}>{c}</span>)}</span>
                     </div>
                     <h4 className="font-display mt-3 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                    <p className="text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <p className="text-[12px] text-stone-500">{pv.heroSub}</p>
                     <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
                       {pv.sections.map((s, i) => (
                         <div key={i} className="flex gap-2.5">
                           <span className="h-11 w-11 flex-shrink-0 rounded-lg" style={{ background: s.hue }} />
                           <span className="min-w-0">
-                            <span className="block truncate text-[11px] font-bold">{s.title}</span>
-                            <span className="block truncate text-[9px] text-stone-500">{s.desc}</span>
-                            <span className="text-[11px] font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
+                            <span className="block truncate text-[12px] font-bold">{s.title}</span>
+                            <span className="block truncate text-[10px] text-stone-500">{s.desc}</span>
+                            <span className="text-[12px] font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
                           </span>
                         </div>
                       ))}
                     </div>
-                    <p className="mt-3 border-t pt-2 text-center text-[9px] uppercase tracking-widest text-stone-400" style={{ borderColor: '#e7e2d5' }}>{pv.tagline} · {pv.ctaLabel}</p>
+                    <p className="mt-3 border-t pt-2 text-center text-[10px] uppercase tracking-widest text-stone-400" style={{ borderColor: '#e7e2d5' }}>{pv.tagline} · {pv.ctaLabel}</p>
                   </div>
                 )}
 
                 {/* ===== MENU C — dark fine dining ===== */}
                 {pv.archetype === 'menu' && pv.variant === 2 && (
                   <div className="bg-[#0c0a09] px-8 py-7 text-center text-amber-50">
-                    <p className="text-[9px] uppercase tracking-[0.4em] text-amber-200/60">{pv.tagline}</p>
+                    <p className="text-[10px] uppercase tracking-[0.4em] text-amber-200/60">{pv.tagline}</p>
                     <h4 className="font-serif mt-2 text-2xl font-black tracking-wide">{pv.siteName}</h4>
                     <div className="mx-auto mt-3 h-px w-14 bg-amber-200/50" />
-                    <p className="mt-3 font-serif text-[11px] italic text-amber-100/70">{pv.heroSub}</p>
+                    <p className="mt-3 font-serif text-[12px] italic text-amber-100/70">{pv.heroSub}</p>
                     <ul className="mx-auto mt-5 max-w-sm space-y-4">
                       {pv.sections.map((s, i) => (
                         <li key={i}>
                           <p className="font-serif text-sm font-bold tracking-wide">{s.title}</p>
-                          <p className="mt-0.5 font-serif text-[10px] italic text-amber-100/50">{s.desc}</p>
-                          <p className="mt-1 font-mono text-[11px] font-bold" style={{ color: 'var(--accent)' }}>{s.price}</p>
+                          <p className="mt-0.5 font-serif text-[11px] italic text-amber-100/50">{s.desc}</p>
+                          <p className="mt-1 font-mono text-[12px] font-bold" style={{ color: 'var(--accent)' }}>{s.price}</p>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-5 text-[9px] uppercase tracking-[0.3em] text-amber-200/50">{pv.ctaLabel} · {pv.nav.join(' · ')}</p>
+                    <p className="mt-5 text-[10px] uppercase tracking-[0.3em] text-amber-200/50">{pv.ctaLabel} · {pv.nav.join(' · ')}</p>
                   </div>
                 )}
 
@@ -1105,17 +1105,17 @@ export default function App() {
                 {pv.archetype === 'corporate' && pv.variant === 1 && (
                   <div className="grid grid-cols-5 bg-white text-slate-900">
                     <div className="col-span-3 p-6">
-                      <p className="text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline} · {pv.siteName}</p>
+                      <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline} · {pv.siteName}</p>
                       <h4 className="font-display mt-2 text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                      <p className="mt-2 text-[12px] leading-relaxed text-slate-500">{pv.heroSub}</p>
                       <div className="mt-4 flex gap-2">
-                        <span className="rounded-full px-4 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
-                        <span className="rounded-full border px-4 py-2 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Our work</span>
+                        <span className="rounded-full px-4 py-2 text-[12px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                        <span className="rounded-full border px-4 py-2 text-[12px] font-bold" style={{ borderColor: 'var(--line)' }}>Our work</span>
                       </div>
-                      <p className="mt-4 text-[9px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
+                      <p className="mt-4 text-[10px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
                     </div>
                     <div className="relative col-span-2 flex items-end p-4" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#0ea5e9,#6366f1)' }}>
-                      <span className="text-[10px] font-bold text-white drop-shadow">{pv.sections[0]?.title}<br /><span className="font-normal opacity-80">{pv.sections[0]?.desc}</span></span>
+                      <span className="text-[11px] font-bold text-white drop-shadow">{pv.sections[0]?.title}<br /><span className="font-normal opacity-80">{pv.sections[0]?.desc}</span></span>
                     </div>
                   </div>
                 )}
@@ -1123,13 +1123,13 @@ export default function App() {
                 {/* ===== CORPORATE C — centred landing + FAQ rows ===== */}
                 {pv.archetype === 'corporate' && pv.variant === 2 && (
                   <div className="bg-white px-8 py-6 text-center text-slate-900">
-                    <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.siteName}</span>
+                    <span className="text-[11px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.siteName}</span>
                     <h4 className="font-display mx-auto mt-2 max-w-md text-2xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                    <p className="mx-auto mt-2 max-w-md text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
-                    <span className="mt-4 inline-block rounded-full px-5 py-2 text-[11px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    <p className="mx-auto mt-2 max-w-md text-[12px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                    <span className="mt-4 inline-block rounded-full px-5 py-2 text-[12px] font-bold text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                     <ul className="mx-auto mt-5 max-w-md divide-y text-left" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
-                        <li key={i} className="flex items-center justify-between py-2 text-[11px]">
+                        <li key={i} className="flex items-center justify-between py-2 text-[12px]">
                           <span className="font-bold">{s.title} <span className="font-normal text-slate-400">— {s.desc}</span></span>
                           <span style={{ color: 'var(--accent)' }}>+</span>
                         </li>
@@ -1143,22 +1143,22 @@ export default function App() {
                   <div className="bg-white px-5 py-4 text-stone-900">
                     <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--line)' }}>
                       <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
-                      <span className="rounded-full px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="rounded-full px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                     </div>
                     <h4 className="font-display mt-3 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                    <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <p className="mt-1 text-[12px] text-stone-500">{pv.heroSub}</p>
                     <div className="mt-3 flex gap-1.5">
                       {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d, i) => (
-                        <span key={d} className="flex-1 rounded-lg border py-1.5 text-center text-[9px] font-bold" style={i === 2 ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' } : { borderColor: 'var(--line)', color: '#78716c' }}>{d}</span>
+                        <span key={d} className="flex-1 rounded-lg border py-1.5 text-center text-[10px] font-bold" style={i === 2 ? { background: 'var(--accent)', color: '#fff', borderColor: 'var(--accent)' } : { borderColor: 'var(--line)', color: '#78716c' }}>{d}</span>
                       ))}
                     </div>
                     <ul className="mt-2 divide-y" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
                         <li key={i} className="flex items-center gap-3 py-2.5">
                           <span className="h-9 w-9 flex-shrink-0 rounded-full" style={{ background: s.hue }} />
-                          <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[10px] text-stone-500">{s.desc}</span></span>
+                          <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{s.title}</span><span className="block truncate text-[11px] text-stone-500">{s.desc}</span></span>
                           <span className="text-xs font-extrabold" style={{ color: 'var(--accent)' }}>{s.price}</span>
-                          <button type="button" className="rounded-full border px-2.5 py-1 text-[10px] font-bold" style={{ borderColor: 'var(--line)' }}>Book</button>
+                          <button type="button" className="rounded-full border px-2.5 py-1 text-[11px] font-bold" style={{ borderColor: 'var(--line)' }}>Book</button>
                         </li>
                       ))}
                     </ul>
@@ -1170,11 +1170,11 @@ export default function App() {
                   <div className="bg-[#f8f7f4] px-5 py-4 text-stone-900">
                     <div className="flex items-center justify-between">
                       <span className="font-display text-sm font-extrabold tracking-tight">{pv.siteName}</span>
-                      <span className="text-[10px] font-semibold text-stone-500">{pv.nav.join('  ')}</span>
+                      <span className="text-[11px] font-semibold text-stone-500">{pv.nav.join('  ')}</span>
                     </div>
-                    <p className="mt-3 text-[9px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
+                    <p className="mt-3 text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: 'var(--accent)' }}>{pv.tagline}</p>
                     <h4 className="font-display mt-1 text-xl font-extrabold leading-tight">{pv.heroTitle}</h4>
-                    <p className="mt-1 text-[11px] text-stone-500">{pv.heroSub}</p>
+                    <p className="mt-1 text-[12px] text-stone-500">{pv.heroSub}</p>
                     <ul className="mt-3 divide-y" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
                         <li key={i} className="group flex items-center gap-3 py-2.5">
@@ -1183,48 +1183,48 @@ export default function App() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-bold">{s.title}</span>
-                            <span className="block truncate text-[10px] text-stone-500">{s.desc}</span>
+                            <span className="block truncate text-[11px] text-stone-500">{s.desc}</span>
                             <span className="mt-1 block h-1 w-24 rounded-full bg-stone-200"><span className="block h-full rounded-full" style={{ width: (30 + i * 25) + '%', background: 'var(--accent)' }} /></span>
                           </span>
-                          <span className="rounded-full px-2 py-0.5 text-[9px] font-black uppercase" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{s.badge}</span>
+                          <span className="rounded-full px-2 py-0.5 text-[10px] font-black uppercase" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{s.badge}</span>
                         </li>
                       ))}
                     </ul>
-                    <span className="mt-2 inline-block rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                    <span className="mt-2 inline-block rounded-full px-4 py-1.5 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                   </div>
                 )}
 
                 {/* ===== LANDING — waitlist hero ===== */}
                 {pv.archetype === 'landing' && (
                   <div className="bg-white px-8 py-8 text-center text-slate-900">
-                    <span className="inline-block rounded-full border px-3 py-1 text-[9px] font-black uppercase tracking-widest" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>{pv.tagline}</span>
+                    <span className="inline-block rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-widest" style={{ borderColor: 'var(--accent)', color: 'var(--accent)' }}>{pv.tagline}</span>
                     <h4 className="font-display mx-auto mt-3 max-w-md text-3xl font-black leading-[1.02] tracking-tight">{pv.heroTitle}</h4>
-                    <p className="mx-auto mt-2 max-w-sm text-[11px] leading-relaxed text-slate-500">{pv.heroSub}</p>
+                    <p className="mx-auto mt-2 max-w-sm text-[12px] leading-relaxed text-slate-500">{pv.heroSub}</p>
                     <div className="mx-auto mt-4 flex max-w-sm items-center gap-2 rounded-full border p-1" style={{ borderColor: 'var(--line)' }}>
-                      <span className="flex-1 truncate px-3 text-left text-[10px] text-slate-400">you@company.com</span>
-                      <span className="rounded-full px-4 py-1.5 text-[10px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
+                      <span className="flex-1 truncate px-3 text-left text-[11px] text-slate-400">you@company.com</span>
+                      <span className="rounded-full px-4 py-1.5 text-[11px] font-black uppercase tracking-wider text-white" style={{ background: 'var(--accent)' }}>{pv.ctaLabel}</span>
                     </div>
                     <ul className="mx-auto mt-5 grid max-w-md grid-cols-3 divide-x text-left" style={{ borderColor: 'var(--line)' }}>
                       {pv.sections.map((s, i) => (
                         <li key={i} className="px-3 first:pl-0">
-                          <p className="text-[10px] font-bold leading-tight">{s.title}</p>
-                          <p className="mt-0.5 text-[9px] leading-relaxed text-slate-400">{s.desc}</p>
+                          <p className="text-[11px] font-bold leading-tight">{s.title}</p>
+                          <p className="mt-0.5 text-[10px] leading-relaxed text-slate-400">{s.desc}</p>
                         </li>
                       ))}
                     </ul>
-                    <p className="mt-4 text-[9px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
+                    <p className="mt-4 text-[10px] uppercase tracking-widest text-slate-400">{pv.nav.join(' · ')}</p>
                   </div>
                 )}
 
 {pv.marquee && (
                     <div className="overflow-hidden border-t py-1.5" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
-                      <div className="animate-marquee flex w-max gap-8 whitespace-nowrap text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
+                      <div className="animate-marquee flex w-max gap-8 whitespace-nowrap text-[11px] font-black uppercase tracking-widest" style={{ color: 'var(--accent)' }}>
                         {[0, 1].map((n) => <span key={n}>{pv.siteName} — Featured — {pv.ctaLabel} —&nbsp;</span>)}
                       </div>
                     </div>
                   )}
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--muted)' }}>
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: 'var(--muted)' }}>
                   <span>Layout: <b style={{ color: 'var(--ink)' }}>{pv.archetype}</b> · Variant <b style={{ color: 'var(--ink)' }}>{'ABC'[pv.variant] || 'A'}</b></span>·
                   <span>Mode: <b style={{ color: 'var(--ink)' }}>{pv.theme}</b></span>·
                   <span>Accent: <b style={{ color: 'var(--ink)' }}>{pv.accentName}</b></span>·
@@ -1239,7 +1239,7 @@ export default function App() {
                     <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" cls="h-3.5 w-3.5" />
                     {copied === 'img' ? 'Copied ✓ — paste it anywhere' : 'Copy preview image'}
                   </button>
-                  <span className="text-[11px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
+                  <span className="text-[12px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
                 </div>
               </>
             ) : (
@@ -1265,9 +1265,9 @@ export default function App() {
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-bold leading-tight">
                           {d.label}{' '}
-                          <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize" style={{ background: STATUS_BG[d.status], color: STATUS_TX[d.status] }}>{d.status}</span>
+                          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize" style={{ background: STATUS_BG[d.status], color: STATUS_TX[d.status] }}>{d.status}</span>
                         </p>
-                        <p className="mt-0.5 truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+                        <p className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--muted)' }}>
                           {d.status === 'confirmed' ? `Evidence: “${d.evidence || 'mentioned in brief'}”` : d.status === 'unclear' ? `Vague: “${d.evidence || 'unclear wording'}” — ${d.question}` : d.question}
                         </p>
                       </div>
@@ -1275,7 +1275,7 @@ export default function App() {
                   ))}
                 </ul>
                 {brief.typoWords.length > 0 && (
-                  <p className="mt-3 border-l-4 py-1 pl-3 text-[11px] font-medium" style={{ borderColor: '#f43f5e', color: '#be123c' }}>
+                  <p className="mt-3 border-l-4 py-1 pl-3 text-[12px] font-medium" style={{ borderColor: '#f43f5e', color: '#be123c' }}>
                     Possible typos to fix before sending: {brief.typoWords.map((t) => `${t.word} → ${t.fix}`).join(' · ')}
                   </p>
                 )}
@@ -1287,7 +1287,7 @@ export default function App() {
 
           <section>
             <SectionHead n="Step 4 · Checklist" title="Prerequisite checklist" sub="what a builder still needs before starting" right={
-              brief ? <span className="flex-shrink-0 text-[11px] font-bold" style={{ color: 'var(--muted)' }}>{brief.score}/100 · {scoreLabel}</span> : undefined
+              brief ? <span className="flex-shrink-0 text-[12px] font-bold" style={{ color: 'var(--muted)' }}>{brief.score}/100 · {scoreLabel}</span> : undefined
             } />
             {/* text tabs, no pills */}
             <div className="mb-1 flex flex-wrap gap-x-5 border-b" style={{ borderColor: 'var(--line)' }}>
@@ -1298,7 +1298,7 @@ export default function App() {
                   {tab === t && <span className="absolute inset-x-0 -bottom-px h-0.5" style={{ background: 'var(--accent)' }} />}
                 </button>
               ))}
-              {brief && <span className="ml-auto pb-2 text-[11px]" style={{ color: 'var(--muted)' }}>{doneCount} ticked</span>}
+              {brief && <span className="ml-auto pb-2 text-[12px]" style={{ color: 'var(--muted)' }}>{doneCount} ticked</span>}
             </div>
             {brief ? (
               <ul className="max-h-[262px] divide-y overflow-auto">
@@ -1309,11 +1309,11 @@ export default function App() {
                         className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer rounded" style={{ accentColor: 'var(--accent)' }} />
                       <span className="min-w-0 flex-1">
                         <span className={`block text-xs font-bold leading-tight ${checked[d.key] ? 'line-through opacity-50' : ''}`}>{d.label}</span>
-                        <span className="block truncate text-[11px]" style={{ color: 'var(--muted)' }}>
+                        <span className="block truncate text-[12px]" style={{ color: 'var(--muted)' }}>
                           {d.status === 'confirmed' ? '✓ ' + (d.evidence || 'confirmed in brief') : d.status === 'unclear' ? `“${d.evidence}” — ${d.question}` : d.question}
                         </span>
                       </span>
-                      <span className="flex-shrink-0 text-[10px] font-black uppercase tracking-wider" style={{ color: STATUS_TX[d.status] }}>{d.status}</span>
+                      <span className="flex-shrink-0 text-[11px] font-black uppercase tracking-wider" style={{ color: STATUS_TX[d.status] }}>{d.status}</span>
                     </label>
                   </li>
                 ))}
@@ -1327,7 +1327,7 @@ export default function App() {
             <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--line)' }}>
               <div className="h-full rounded-full transition-all duration-500" style={{ width: (brief ? brief.score : 0) + '%', background: 'linear-gradient(90deg,var(--accent),var(--accent-2))' }} />
             </div>
-            <p className="mt-1.5 text-[11px]" style={{ color: 'var(--muted)' }}>{brief ? `Readiness ${brief.score}/100 — ${scoreLabel}. Build starts only after the client approves.` : 'Readiness appears after analysis.'}</p>
+            <p className="mt-1.5 text-[12px]" style={{ color: 'var(--muted)' }}>{brief ? `Readiness ${brief.score}/100 — ${scoreLabel}. Build starts only after the client approves.` : 'Readiness appears after analysis.'}</p>
           </section>
         </div>
 
@@ -1384,7 +1384,7 @@ export default function App() {
             <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
             Copy original request
           </button>
-          <span className="text-[11px]" style={{ color: 'var(--muted)' }}>Paste → check → ask → paste answers → rebuild → approve → build.</span>
+          <span className="text-[12px]" style={{ color: 'var(--muted)' }}>Paste → check → ask → paste answers → rebuild → approve → build.</span>
         </div>
       </main>
 

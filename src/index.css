@@ -42,11 +42,12 @@
 }
 
 /* ============ Base ============ */
-html { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+html { font-family: var(--font-sans); font-size: 17.5px; -webkit-font-smoothing: antialiased; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
+  font-weight: 500;
   transition: background-color .5s ease, color .5s ease;
 }
 

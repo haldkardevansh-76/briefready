@@ -4,6 +4,8 @@
 
 > Paste. **Attach.** Check. Ask. Approve.
 
+**Live demo:** [briefready-blush.vercel.app](https://briefready-blush.vercel.app) · Judge prompts: [DEMO-PROMPTS.md](./DEMO-PROMPTS.md) · [PDF](./BriefReady-Demo-Prompts.pdf)
+
 ## The problem
 
 Freelancers and small teams receive project requests by chat or email full of *"modern"*, *"simple"*, *"ASAP"* and *"a few pages"*. Standard AI tools quietly fill those gaps with invented page counts, timelines and deliverables — and the gap becomes scope creep, unpaid revisions and missed deadlines.
