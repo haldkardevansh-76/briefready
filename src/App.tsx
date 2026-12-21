@@ -623,15 +623,40 @@ export default function App() {
   }
   const copyPreviewImage = async () => {
     if (!previewRef.current) return
+    const node = previewRef.current
+    // Modern path: call clipboard.write() synchronously inside the click (keeping the
+    // browser's user-activation permission) and hand it a Promise<Blob> that resolves
+    // once the preview has rendered. Awaiting the render first loses activation and
+    // the write gets rejected — which previously fell through to a download.
     try {
-      const blob = await toBlob(previewRef.current, { pixelRatio: 2, cacheBust: true })
-      if (blob && 'ClipboardItem' in window) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      if ('ClipboardItem' in window && navigator.clipboard?.write) {
+        const blobPromise = toBlob(node, { pixelRatio: 2, cacheBust: true })
+          .then((b) => { if (!b) throw new Error('render failed'); return b })
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })])
         copy('img', 'preview image')
         return
       }
       throw new Error('clipboard image unsupported')
-    } catch { downloadPreview() }
+    } catch { /* fall through to the legacy copy path below */ }
+    // Legacy fallback: select a rendered <img> and execCommand('copy') — no download involved.
+    try {
+      const url = await toPng(node, { pixelRatio: 2, cacheBust: true })
+      const img = document.createElement('img')
+      img.src = url
+      img.style.position = 'fixed'
+      img.style.opacity = '0'
+      document.body.appendChild(img)
+      const sel = window.getSelection()
+      const range = document.createRange()
+      range.selectNodeContents(img)
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+      const ok = document.execCommand('copy')
+      sel?.removeAllRanges()
+      img.remove()
+      if (ok) { copy('img', 'preview image'); return }
+    } catch { /* last resort below */ }
+    downloadPreview()
   }
 
   const processImageFiles = (files: File[] | FileList) => {
