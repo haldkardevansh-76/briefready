@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { toBlob, toPng } from 'html-to-image'
 
 /* ================= Types ================= */
@@ -569,6 +569,8 @@ export default function App() {
   const [refs, setRefs] = useState<RefItem[]>([])
   const [imageHint, setImageHint] = useState<ImageHint | null>(null)
   const [linkHint, setLinkHint] = useState<ImageHint | null>(null)
+  const [dragActive, setDragActive] = useState(false)
+  const dragDepth = useRef(0)
   const [link, setLink] = useState('')
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState('')
@@ -620,9 +622,8 @@ export default function App() {
     } catch { downloadPreview() }
   }
 
-  const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files) return
-    Array.from(e.target.files).forEach((f) => {
+  const processImageFiles = (files: File[] | FileList) => {
+    Array.from(files).forEach((f) => {
       const reader = new FileReader()
       reader.onload = async () => {
         const dataUrl = reader.result as string
@@ -636,14 +637,45 @@ export default function App() {
       }
       reader.readAsDataURL(f)
     })
+  }
+
+  const handleUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) processImageFiles(e.target.files)
     e.target.value = ''
   }
-  const addLink = async () => {
-    const raw = link.trim()
+
+  /* Drag & drop: images -> inspiration analysis; links -> reference cues; plain text -> request/answers box */
+  const handleDroppedText = (rawText: string) => {
+    const text = rawText.trim()
+    if (!text) return
+    const urls = text.match(/https?:\/\/[^\s)]+|www\.[^\s)]+/gi) || []
+    if (urls.length) { urls.slice(0, 3).forEach((u) => { void addLinkUrl(u) }); return }
+    if (!request.trim()) setRequest(text)
+    else if (!answers.trim()) setAnswers(text)
+    else setAnswers((a) => a + '\n' + text)
+  }
+
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    dragDepth.current = 0
+    setDragActive(false)
+    const files = Array.from(e.dataTransfer.files || [])
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    if (images.length) processImageFiles(images)
+    files.filter((f) => !f.type.startsWith('image/') && (f.type.startsWith('text/') || /\.(txt|md)$/i.test(f.name)))
+      .forEach((f) => { const r = new FileReader(); r.onload = () => handleDroppedText(String(r.result || '')); r.readAsText(f) })
+    if (!files.length) {
+      const dt = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')
+      if (dt) handleDroppedText(dt)
+    }
+  }
+  const onDragEnter = (e: DragEvent<HTMLDivElement>) => { e.preventDefault(); dragDepth.current++; setDragActive(true) }
+  const onDragLeave = () => { dragDepth.current--; if (dragDepth.current <= 0) { dragDepth.current = 0; setDragActive(false) } }
+  const addLinkUrl = async (rawRaw: string) => {
+    const raw = rawRaw.trim()
     if (!raw) return
-    const id = 'l' + Date.now()
+    const id = 'l' + Date.now() + Math.random().toString(36).slice(2)
     setRefs((prev) => [...prev, { id, name: raw, type: 'link', data: raw, note: 'reading…' }])
-    setLink('')
     try {
       const hint = await analyzeLink(raw)
       setLinkHint(hint)
@@ -651,6 +683,12 @@ export default function App() {
     } catch {
       setRefs((prev) => prev.map((r) => (r.id === id ? { ...r, note: 'reference saved' } : r)))
     }
+  }
+  const addLink = () => {
+    const raw = link.trim()
+    if (!raw) return
+    setLink('')
+    void addLinkUrl(raw)
   }
 
   /* X-ray: vague (amber) / typo (rose, wavy) / specific-confirmed (emerald) */
@@ -694,8 +732,16 @@ export default function App() {
   ]
 
   return (
-    <div data-theme={theme} className="min-h-screen text-[var(--ink)] overflow-x-hidden" style={{ background: 'var(--bg)' }}>
+    <div data-theme={theme} className="min-h-screen text-[var(--ink)] overflow-x-hidden" style={{ background: 'var(--bg)' }} onDragEnter={onDragEnter} onDragOver={(e) => e.preventDefault()} onDragLeave={onDragLeave} onDrop={onDrop}>
       <div className="scene-bg" aria-hidden="true" />
+      {dragActive && (
+        <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center" style={{ background: 'color-mix(in srgb, var(--bg) 72%, transparent)' }}>
+          <div className="rounded-3xl border-2 border-dashed px-10 py-8 text-center backdrop-blur-sm" style={{ borderColor: 'var(--accent)', background: 'var(--surface)' }}>
+            <p className="font-display text-xl font-extrabold" style={{ color: 'var(--accent)' }}>Drop to inspire the preview</p>
+            <p className="mt-1 text-sm" style={{ color: 'var(--muted)' }}>Images are read for colour + layout · links become references · text fills the request box</p>
+          </div>
+        </div>
+      )}
 
       {/* ---------- Header ---------- */}
       <header className="sticky top-0 z-50 border-b backdrop-blur-xl" style={{ borderColor: 'var(--line)', background: 'color-mix(in srgb, var(--surface) 82%, transparent)' }}>
