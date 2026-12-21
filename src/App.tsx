@@ -112,7 +112,7 @@ const REAL_WORDS = new Set([
 function isUsableRequest(text: string): boolean {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/).filter(Boolean)
-  if (trimmed.length < 20 || words.length < 4) return false
+  if (trimmed.length < 10 || words.length < 3) return false
   let recognized = 0
   let meaningful = 0
   words.forEach((raw, idx) => {
