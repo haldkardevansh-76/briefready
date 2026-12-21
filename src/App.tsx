@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+﻿import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { toPng } from 'html-to-image'
 
 /* ================= Types ================= */
@@ -175,7 +175,7 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
   let ctaLabel = 'Get started'
   let sections: PreviewModel['sections'] = [
     { title: 'What we do', desc: 'Services confirmed in your brief.', hue: 'linear-gradient(135deg,#f59e0b,#ef4444)' },
-    { title: 'Why choose us', desc: 'Proof points and social trust.', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)' },
+    { title: 'Why choose us', desc: 'Proof points and social trust.', hue: 'linear-gradient(135deg,#0ea5e9,var(--info))' },
   ]
   if (archetype === 'saas') {
     nav = ['Overview', 'Analytics', 'Reports', 'Settings']
@@ -183,9 +183,9 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     heroSub = has(/real.?time/i, low) ? 'Live metrics streaming in real time, no refresh needed.' : 'Real-time intelligence for growing teams.'
     tagline = 'PLATFORM — LIVE PREVIEW'; ctaLabel = 'Start free trial'
     sections = [
-      { title: 'Instant Metrics', desc: 'Sub-second queries across events.', hue: 'linear-gradient(135deg,#10b981,#059669)', badge: 'LIVE' },
-      { title: 'Team Sync', desc: 'Roles, seats and audit logs.', hue: 'linear-gradient(135deg,#6366f1,#8b5cf6)', badge: 'SECURE' },
-      { title: 'Automations', desc: 'Alerts when thresholds are crossed.', hue: 'linear-gradient(135deg,#f59e0b,#f97316)', badge: 'API' },
+      { title: 'Instant Metrics', desc: 'Sub-second queries across events.', hue: 'linear-gradient(135deg,#10b981,var(--positive))', badge: 'LIVE' },
+      { title: 'Team Sync', desc: 'Roles, seats and audit logs.', hue: 'linear-gradient(135deg,var(--info),var(--accent))', badge: 'SECURE' },
+      { title: 'Automations', desc: 'Alerts when thresholds are crossed.', hue: 'linear-gradient(135deg,#f59e0b,var(--warning))', badge: 'API' },
     ]
   } else if (archetype === 'editorial') {
     nav = ['Stories', 'Opinion', 'Culture', 'Subscribe']
@@ -193,8 +193,8 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     heroSub = 'Long-form stories, interviews and field notes.'
     tagline = 'FEATURED ESSAY'; ctaLabel = 'Read the latest'
     sections = [
-      { title: 'The Architecture of Silence', desc: 'Why whitespace is the hardest tool in design.', hue: 'linear-gradient(135deg,#a8a29e,#78716c)' },
-      { title: 'Complexity vs Clarity', desc: 'Refactoring a decade of software debt.', hue: 'linear-gradient(135deg,#d6d3d1,#a8a29e)' },
+      { title: 'The Architecture of Silence', desc: 'Why whitespace is the hardest tool in design.', hue: 'linear-gradient(135deg,var(--muted),var(--muted))' },
+      { title: 'Complexity vs Clarity', desc: 'Refactoring a decade of software debt.', hue: 'linear-gradient(135deg,var(--line),var(--muted))' },
     ]
   } else if (archetype === 'portfolio') {
     nav = ['Work', 'Studio', 'Clients', 'Contact']
@@ -202,9 +202,9 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     heroSub = 'An award-led practice for brands that want to be seen, not just visited.'
     tagline = 'AVAILABLE FOR COMMISSIONS'; ctaLabel = 'View the work'
     sections = [
-      { title: 'Kinetic Identity', desc: 'Generative branding for a music festival.', hue: 'linear-gradient(135deg,#ec4899,#8b5cf6)' },
+      { title: 'Kinetic Identity', desc: 'Generative branding for a music festival.', hue: 'linear-gradient(135deg,var(--error),var(--accent))' },
       { title: 'Spatial Commerce', desc: 'A 3D configurator with zero latency.', hue: 'linear-gradient(135deg,#06b6d4,#3b82f6)' },
-      { title: 'Editorial System', desc: 'A publishing engine for 2M readers.', hue: 'linear-gradient(135deg,#f97316,#ef4444)' },
+      { title: 'Editorial System', desc: 'A publishing engine for 2M readers.', hue: 'linear-gradient(135deg,var(--warning),#ef4444)' },
     ]
   } else if (archetype === 'menu') {
     nav = ['Menu', 'About', 'Reserve', 'Contact']
@@ -219,7 +219,7 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
       title: f.charAt(0).toUpperCase() + f.slice(1) + ' — house special',
       desc: has(/spicy/i, low) ? 'Signature plate, served hot. Dietary tags to be confirmed.' : 'Signature plate, freshly prepared to order.',
       price: price || (i === 0 ? '₹— / $—' : 'to confirm'),
-      hue: ['linear-gradient(135deg,#f97316,#dc2626)','linear-gradient(135deg,#84cc16,#16a34a)','linear-gradient(135deg,#eab308,#f97316)','linear-gradient(135deg,#ec4899,#f43f5e)'][i % 4],
+      hue: ['linear-gradient(135deg,var(--warning),var(--error))','linear-gradient(135deg,var(--positive),#16a34a)','linear-gradient(135deg,#eab308,var(--warning))','linear-gradient(135deg,var(--error),var(--error))'][i % 4],
     }))
   } else if (archetype === 'shop') {
     nav = ['Shop', 'Collections', 'About', 'Bag']
@@ -232,7 +232,7 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
       title: f.charAt(0).toUpperCase() + f.slice(1),
       desc: 'Product copy and final price to be confirmed with the client.',
       price: 'to confirm',
-      hue: ['linear-gradient(135deg,#14b8a6,#0d9488)','linear-gradient(135deg,#6366f1,#4338ca)','linear-gradient(135deg,#f59e0b,#d97706)','linear-gradient(135deg,#64748b,#334155)'][i % 4],
+      hue: ['linear-gradient(135deg,var(--positive),#0d9488)','linear-gradient(135deg,var(--info),#4338ca)','linear-gradient(135deg,#f59e0b,#d97706)','linear-gradient(135deg,var(--muted),var(--muted))'][i % 4],
     }))
   }
   if (archetype === 'booking') {
@@ -242,9 +242,9 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     tagline = 'NOW BOOKING THIS WEEK'
     ctaLabel = 'Book an appointment'
     sections = [
-      { title: 'Signature Session', desc: '60 min · with senior specialist', price: 'to confirm', hue: 'linear-gradient(135deg,#f59e0b,#f97316)' },
-      { title: 'Express Refresh', desc: '30 min · perfect mid-week reset', price: 'to confirm', hue: 'linear-gradient(135deg,#14b8a6,#0d9488)' },
-      { title: 'Full Ritual Package', desc: '120 min · consultation included', price: 'to confirm', hue: 'linear-gradient(135deg,#ec4899,#f43f5e)' },
+      { title: 'Signature Session', desc: '60 min · with senior specialist', price: 'to confirm', hue: 'linear-gradient(135deg,#f59e0b,var(--warning))' },
+      { title: 'Express Refresh', desc: '30 min · perfect mid-week reset', price: 'to confirm', hue: 'linear-gradient(135deg,var(--positive),#0d9488)' },
+      { title: 'Full Ritual Package', desc: '120 min · consultation included', price: 'to confirm', hue: 'linear-gradient(135deg,var(--error),var(--error))' },
     ]
   } else if (archetype === 'learn') {
     nav = ['Courses', 'Mentors', 'Pricing', 'Start learning']
@@ -253,8 +253,8 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     tagline = 'NEW COHORTS OPEN'
     ctaLabel = 'Start learning'
     sections = [
-      { title: 'Foundations Track', desc: 'Beginner · 24 lessons · projects included', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)', badge: 'Beginner' },
-      { title: 'Advanced Systems', desc: 'Advanced · 18 lessons · live reviews', hue: 'linear-gradient(135deg,#8b5cf6,#ec4899)', badge: 'Advanced' },
+      { title: 'Foundations Track', desc: 'Beginner · 24 lessons · projects included', hue: 'linear-gradient(135deg,#0ea5e9,var(--info))', badge: 'Beginner' },
+      { title: 'Advanced Systems', desc: 'Advanced · 18 lessons · live reviews', hue: 'linear-gradient(135deg,var(--accent),var(--error))', badge: 'Advanced' },
     ]
   } else if (archetype === 'landing') {
     nav = ['Product', 'Features', 'FAQ', 'Join waitlist']
@@ -264,8 +264,8 @@ function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
     ctaLabel = 'Join the waitlist'
     sections = [
       { title: 'Built for speed', desc: 'No setup, no bloat — value in the first minute.', hue: 'linear-gradient(135deg,#f59e0b,#ef4444)' },
-      { title: 'Private by default', desc: 'Your data stays yours. Cancel anytime.', hue: 'linear-gradient(135deg,#0ea5e9,#6366f1)' },
-      { title: 'Founding pricing', desc: 'Lock today’s rate forever, even after launch.', hue: 'linear-gradient(135deg,#10b981,#059669)' },
+      { title: 'Private by default', desc: 'Your data stays yours. Cancel anytime.', hue: 'linear-gradient(135deg,#0ea5e9,var(--info))' },
+      { title: 'Founding pricing', desc: 'Lock today’s rate forever, even after launch.', hue: 'linear-gradient(135deg,#10b981,var(--positive))' },
     ]
   }
   // Variant A/B/C from the request text itself — rewording a dashboard prompt can land on a different structure.
@@ -647,9 +647,9 @@ const SAMPLES: { label: string; kind: string; text: string }[] = [
 ]
 const SAMPLE_ANSWERS = 'It is mobile-first. Colours: navy #1e3a8a and white. Font: Inter. Animations: subtle fade-in on scroll only. Pages: Home, About, Services, Case Studies (exactly 3) and Contact. Must-haves for v1: contact form and login. Timeline is fixed — live by the 28th. We have photos and logos ready to share. No dark mode needed.'
 
-const STATUS_COLOR: Record<DimCheck['status'], string> = { confirmed: '#10b981', unclear: '#f59e0b', missing: '#f43f5e' }
+const STATUS_COLOR: Record<DimCheck['status'], string> = { confirmed: '#10b981', unclear: '#f59e0b', missing: 'var(--error)' }
 const STATUS_BG: Record<DimCheck['status'], string> = { confirmed: 'rgba(16,185,129,.14)', unclear: 'rgba(245,158,11,.18)', missing: 'rgba(244,63,94,.14)' }
-const STATUS_TX: Record<DimCheck['status'], string> = { confirmed: '#047857', unclear: '#b45309', missing: '#be123c' }
+const STATUS_TX: Record<DimCheck['status'], string> = { confirmed: '#047857', unclear: 'var(--accent)', missing: 'var(--error)' }
 
 export default function App() {
   const [theme, setTheme] = useState(() => { try { return localStorage.getItem('br_theme') || 'ink' } catch { return 'ink' } })
@@ -784,7 +784,7 @@ const runAnalysis = (withAnswers = false) => {
       const w = tok.toLowerCase().replace(/[^a-z-]/g, '')
       if (!w.trim()) return <span key={i}>{tok}</span>
       if (TYPO_MAP[w]) return <mark key={i} title={'Did you mean: ' + TYPO_MAP[w] + '?'} className="rounded px-0.5 font-semibold underline decoration-wavy" style={{ background: 'rgba(244,63,94,.22)', color: 'var(--accent)' }}>{tok}</mark>
-      if (VAGUE.includes(w)) return <mark key={i} className="rounded px-0.5 font-medium" style={{ background: 'rgba(245,158,11,.3)', color: '#92400e' }}>{tok}</mark>
+      if (VAGUE.includes(w)) return <mark key={i} className="rounded px-0.5 font-medium" style={{ background: 'rgba(245,158,11,.3)', color: 'var(--warning)' }}>{tok}</mark>
       const specific = COLORS.includes(w) || FEATURES.includes(w) || PAGES.includes(w) || /^\$|^\d+$|^#/.test(tok)
       if (specific) return <mark key={i} className="rounded px-0.5 font-medium" style={{ background: 'rgba(16,185,129,.2)', color: '#065f46' }}>{tok}</mark>
       return <span key={i}>{tok}</span>
@@ -1466,7 +1466,7 @@ const runAnalysis = (withAnswers = false) => {
                       </div>
                       <p className="mt-4 text-[10px] uppercase tracking-widest text-[var(--muted)]">{pv.nav.join(' · ')}</p>
                     </div>
-                    <div className="relative col-span-2 flex items-end p-4" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#0ea5e9,#6366f1)' }}>
+                    <div className="relative col-span-2 flex items-end p-4" style={{ background: pv.sections[0]?.hue || 'linear-gradient(135deg,#0ea5e9,var(--info))' }}>
                       <span className="text-[11px] font-bold text-white drop-shadow">{pv.sections[0]?.title}<br /><span className="font-normal opacity-80">{pv.sections[0]?.desc}</span></span>
                     </div>
                   </div>
@@ -1742,3 +1742,4 @@ const runAnalysis = (withAnswers = false) => {
     </div>
   )
 }
+
