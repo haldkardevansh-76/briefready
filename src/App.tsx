@@ -49,16 +49,70 @@ const money = (t: string) => find(/[$₹€£]\s?[\d,]+(?:\.\d+)?[kK]?(?:\s?(?:u
    Analysis only runs on a real message (a sentence or two about the site).
    Gibberish fails the recognized-word check: most words must be real English
    (or web vocabulary, numbers, or capitalized brand/proper nouns). */
-const REAL_WORDS = new Set((
-  'the a an and or for with to of in on by our we you will can need needs want wants make build building built create design develop ' +
-  'website web site page pages home about services service contact form menu shop store online order ordering price prices photo photos image images logo content text copy writing budget around cost timeline deadline launch live week weeks month months days date day soon quickly fast simple modern clean premium professional looking look feel looks style color colour colors theme dark light mode font fonts animation animations mobile desktop responsive friendly user users customers client clients business company brand name named called cafe restaurant food items item products product sell selling buy booking book appointment salon clinic course courses learning learn students teacher training portfolio work works gallery project projects blog news story stories article articles newsletter signup login account dashboard analytics data report reports team seats pricing plan plans features feature include includes including add adding using use used based wanted like similar reference references link links social media whatsapp email phone map address location hours open reservation reservations table tables dishes dish coffee tea cake pizza burger pasta salad room rooms list catalog catalogue stock delivery pickup payment payments upi card cash offline first second third new latest own ready have has had are is was were be been being this that these those it its from at as if but not no yes please thanks thank hello hi my me us get getting got one two three four five six seven eight nine ten hundred thousand lakh flexible ideally today launch launching date fixed final exact exactly short long need needs'
-).split(' '))
-;[...COLORS, ...FEATURES, ...PAGES, ...VAGUE, ...FOOD, ...SHOPITEMS].forEach((w) => REAL_WORDS.add(w))
+const REAL_WORDS = new Set([
+  // Common articles & prepositions
+  'the', 'a', 'an', 'and', 'or', 'for', 'with', 'to', 'of', 'in', 'on', 'by', 'at', 'from',
+  'as', 'but', 'not', 'so', 'yet', 'than', 'too', 'very', 's', 't', 'can', 'will', 'just',
+  'should', 'now', 'during', 'above', 'below', 'both', 'each', 'few', 'more', 'other',
+  'some', 'such', 'no', 'nor', 'only', 'own', 'same', 'so', 'either', 'neither', 'does',
+  'did', 'doing', 'don', 'ain', 'aren', 'isn', 'wasn', 'weren', 'hasn', 'hadn', 'won',
+  'would', 'should', 'could', 'might', 'must', 'here', 'there', 'when', 'where', 'why',
+  'all', 'any', 'both', 'each', 'few', 'many', 'more', 'most', 'other', 'several', 'such',
+  'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very', 's', 't', 'can',
+  'will', 'just', 'don', 'should', 'now',
+
+  // Pronouns
+  'i', 'me', 'my', 'myself', 'we', 'our', 'ours', 'ourselves', 'you', 'your', 'yours',
+  'yourself', 'yourselves', 'he', 'him', 'his', 'himself', 'she', 'her', 'hers', 'herself',
+  'it', 'its', 'itself', 'they', 'them', 'their', 'theirs', 'themselves', 'what', 'which',
+  'who', 'whom', 'this', 'that', 'these', 'those',
+
+  // Verbs & verb forms
+  'be', 'been', 'being', 'have', 'has', 'had', 'having', 'do', 'does', 'did', 'doing',
+  'say', 'says', 'said', 'get', 'gets', 'got', 'getting', 'make', 'makes', 'made', 'making',
+  'go', 'goes', 'went', 'going', 'know', 'knows', 'knew', 'known', 'knowing', 'take',
+  'takes', 'took', 'taken', 'taking', 'see', 'sees', 'saw', 'seen', 'seeing', 'come',
+  'comes', 'came', 'coming', 'think', 'thinks', 'thought', 'thinking', 'look', 'looks',
+  'looked', 'looking', 'want', 'wants', 'wanted', 'wanting', 'give', 'gives', 'gave', 'given',
+  'use', 'uses', 'used', 'using', 'find', 'finds', 'found', 'finding', 'tell', 'tells', 'told',
+  'ask', 'asks', 'asked', 'asking', 'work', 'works', 'worked', 'working', 'seem', 'seems',
+  'seemed', 'seeming', 'try', 'tries', 'tried', 'trying', 'leave', 'leaves', 'left', 'leaving',
+  'call', 'calls', 'called', 'calling', 'need', 'needs', 'needed', 'needing',
+
+  // Nouns (common)
+  'person', 'people', 'year', 'time', 'way', 'day', 'thing', 'man', 'men', 'woman', 'women',
+  'child', 'children', 'book', 'paper', 'page', 'world', 'life', 'hand', 'part', 'child',
+  'eye', 'woman', 'place', 'work', 'week', 'case', 'point', 'government', 'company', 'system',
+  'moment', 'string', 'open', 'account', 'questions', 'issue', 'minutes', 'seconds',
+
+  // Web & business vocab
+  'website', 'web', 'page', 'pages', 'home', 'about', 'services', 'service', 'contact',
+  'form', ' forms', 'menu', 'shop', 'store', 'ecommerce', 'e-commerce', 'cart', 'cart',
+  'order', 'orders', 'buy', 'sell', 'product', 'products', 'price', 'prices', 'payment',
+  'checkout', 'shipping', 'delivery', 'landing', 'waitlist', 'signup', 'sign up', 'login',
+  'dashboard', 'analytics', 'crm', 'admin', 'platform', 'software', 'app', 'application',
+
+  // Adjectives & descriptions
+  'good', 'bad', 'big', 'small', 'new', 'old', 'high', 'low', 'true', 'false', 'real',
+  'fake', 'beautiful', 'ugly', 'modern', 'classic', 'minimal', 'branded', 'minimalist',
+
+  // Numbers & money
+  'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'hundred', 'thousand', 'million', 'billion', 'dollar', 'dollars', 'price', 'cost', 'budget',
+
+  // COLORS, FEATURES, PAGES, VAGUE, FOOD, SHOPITEMS from original code
+  ...['red','crimson','maroon','orange','amber','yellow','gold','green','emerald','mint','teal','cyan','sky','blue','navy','indigo','violet','purple','lavender','pink','rose','magenta','brown','beige','cream','white','black','grey','gray','silver','dark','light'],
+  ...['login','sign up','signup','dashboard','admin','search','filter','cart','checkout','booking','calendar','payment','chat','map','form','newsletter','blog','gallery','portfolio','download','upload','profile','settings','notification','review','rating','wishlist','coupon'],
+  ...['home','about','services','service','pricing','price','plans','contact','team','blog','faq','careers','gallery','portfolio','menu','shop','product','products','checkout','cart','login','signup','dashboard','booking','testimonials','reviews','features','solutions','resources','docs','support','legal','privacy','terms'],
+  ...['modern','clean','simple','quickly','quick','soon','asap','urgent','fast','few','some','maybe','probably','nice','good','great','premium','professional','elegant','sleek','attractive','beautiful','stunning','amazing','interactive','engaging','smooth','dynamic','user-friendly','user friendly','intuitive','seamless','robust','scalable','affordable','cheap','flexible','later','eventually','sometime','etc','stuff','things','ish'],
+  ...['pizza','burger','pasta','sushi','tacos','salad','cake','coffee','tea','biryani','sandwich','noodles','dessert','ice cream','fries','steak','curry','wrap','muffin','croissant'],
+  ...['shoes','shirt','dress','watch','bag','hat','jacket','sunglasses','perfume','headphones','lamp','chair','vase','candle'],
+])
 
 function isUsableRequest(text: string): boolean {
   const trimmed = text.trim()
   const words = trimmed.split(/\s+/).filter(Boolean)
-  if (trimmed.length < 40 || words.length < 8) return false
+  if (trimmed.length < 20 || words.length < 4) return false
   let recognized = 0
   let meaningful = 0
   words.forEach((raw, idx) => {
@@ -67,7 +121,8 @@ function isUsableRequest(text: string): boolean {
     const proper = /^[A-Z]/.test(raw) && idx > 0 && !/[.!?]\s*$/.test(words[idx - 1] || '')
     if (REAL_WORDS.has(w) || /^\$?\d/.test(raw) || proper) recognized++
   })
-  return meaningful >= 5 && recognized >= Math.max(6, Math.ceil(words.length * 0.7))
+  // Pass if at least half the words are recognized, and at least 4 meaningful words
+  return meaningful >= 4 && recognized >= Math.max(4, Math.ceil(words.length * 0.5))
 }
 const TOO_SHORT_MSG = 'That looks too short or garbled to analyse — the preview would just be guessing. Paste the client\'s actual message: what the site is for, a few pages or features, and budget or timeline if they mentioned them.'
 
