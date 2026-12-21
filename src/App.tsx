@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from 'react'
 import { toBlob, toPng } from 'html-to-image'
 
 /* ================= Types ================= */
@@ -9,9 +9,17 @@ interface PreviewModel {
   siteName: string; archetype: Archetype; variant: number; theme: 'light' | 'dark'; accentName: string; nav: string[]
   heroTitle: string; heroSub: string; tagline: string
   sections: { title: string; desc: string; price?: string; hue: string; badge?: string }[]
-  ctaLabel: string; marquee: boolean
+  ctaLabel: string; marquee: boolean; accentHex?: string; inspiredBy?: string
 }
-interface RefItem { id: string; name: string; type: 'image' | 'link'; data: string }
+interface ImageHint {
+  palette: string[]
+  dark: boolean
+  layout: 'sidebar' | 'hero' | 'grid' | 'list' | 'centered'
+  sidebar: boolean; centered: boolean; grid: boolean; hero: boolean; list: boolean
+  label: string
+  archetype?: Archetype | null
+}
+interface RefItem { id: string; name: string; type: 'image' | 'link'; data: string; note?: string }
 interface Brief {
   originalRequest: string; dims: DimCheck[]; vagueWords: string[]
   typoWords: { word: string; fix: string }[]; questions: string[]
@@ -47,7 +55,7 @@ function detectBrand(req: string): string {
 }
 
 /* ================= Generative preview (6 archetypes) ================= */
-function buildPreview(req: string): PreviewModel {
+function buildPreview(req: string, hint?: ImageHint | null): PreviewModel {
   const low = req.toLowerCase()
   const brand = detectBrand(req)
   let archetype: Archetype = 'corporate'
@@ -60,7 +68,8 @@ function buildPreview(req: string): PreviewModel {
   else if (/course|e-learning|elearning|academy|coaching|tutor|lesson|curriculum|training programme|training program/.test(low)) archetype = 'learn'
   else if (/landing page|waitlist|coming soon|product launch|launch page|preorder|beta signup|early access/.test(low)) archetype = 'landing'
 
-  const theme: 'light' | 'dark' = /dark mode|black|noir|midnight|dark theme/.test(low) ? 'dark' : 'light'
+  if (hint?.archetype && archetype === 'corporate') archetype = hint.archetype
+  let theme: 'light' | 'dark' = /dark mode|black|noir|midnight|dark theme/.test(low) ? 'dark' : 'light'
   let accentName = 'Your accent'
   const hex = find(/#[0-9a-f]{3,8}\b/i, req)
   const colorHit = COLORS.find((c) => new RegExp('\\b' + c + '\\b', 'i').test(low))
@@ -175,11 +184,159 @@ function buildPreview(req: string): PreviewModel {
   if (archetype === 'menu' && /fine.?din|tasting|chef/i.test(low)) variant = 2
   if (archetype === 'menu' && /modern cafe|cafe menu|brunch/i.test(low)) variant = 1
 
-  return { siteName: brand, archetype, variant, theme, accentName, nav, heroTitle, heroSub, tagline, sections, ctaLabel, marquee }
+  let accentHex: string | undefined
+  let inspiredBy: string | undefined
+  if (hint) {
+    if (hint.dark) theme = 'dark'
+    if (hint.palette[0]) { accentHex = hint.palette[0]; accentName = hint.palette[0] }
+    inspiredBy = hint.label
+    if (hint.layout === 'sidebar') { archetype = 'saas'; variant = 0 }
+    else if (archetype === 'saas') { if (hint.layout === 'grid') variant = 2; else if (hint.layout === 'hero') variant = 1 }
+    else if (archetype === 'shop') { if (hint.layout === 'grid') variant = 1; else if (hint.layout === 'hero') variant = 2; else if (hint.layout === 'list') variant = 0 }
+    else if (archetype === 'menu') { if (hint.dark) variant = 2; else if (hint.layout === 'grid') variant = 1 }
+    else if (archetype === 'portfolio') { if (hint.layout === 'grid') variant = 1; else if (hint.layout === 'list') variant = 2 }
+    else if (archetype === 'editorial') { if (hint.centered) variant = 2; else if (hint.hero) variant = 1 }
+    else if (archetype === 'corporate' && hint.hero) variant = 1
+    else if (archetype === 'corporate' && hint.centered) variant = 2
+  }
+  return { siteName: brand, archetype, variant, theme, accentName, nav, heroTitle, heroSub, tagline, sections, ctaLabel, marquee, accentHex, inspiredBy }
+}
+
+/* ================= Reference analysis (image pixels + link cues) ================= */
+function hexOf(r: number, g: number, b: number): string {
+  const h = (n: number) => Math.round(n).toString(16).padStart(2, '0')
+  return '#' + h(r) + h(g) + h(b)
+}
+
+async function analyzeImageDataUrl(dataUrl: string): Promise<ImageHint> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const im = new Image()
+    im.onload = () => resolve(im)
+    im.onerror = reject
+    im.src = dataUrl
+  })
+  const W = 96, H = 64
+  const c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const ctx = c.getContext('2d')
+  const fallback: ImageHint = { palette: [], dark: false, layout: 'list', sidebar: false, centered: false, grid: false, hero: false, list: true, label: 'reference image' }
+  if (!ctx) return fallback
+  ctx.drawImage(img, 0, 0, W, H)
+  const d = ctx.getImageData(0, 0, W, H).data
+  const px = (x: number, y: number) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]] }
+  const lum = (x: number, y: number) => { const [r, g, b] = px(x, y); return 0.299 * r + 0.587 * g + 0.114 * b }
+  const sat = (x: number, y: number) => { const [r, g, b] = px(x, y); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx === 0 ? 0 : (mx - mn) / mx }
+
+  let total = 0
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) total += lum(x, y)
+  const dark = total / (W * H) < 115
+
+  // Dominant saturated colours (quantised buckets)
+  const buckets = new Map<string, { k: string; n: number; r: number; g: number; b: number; s: number }>()
+  const allCounts = new Map<string, number>()
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const [r, g, b] = px(x, y)
+    const k = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5)
+    allCounts.set(k, (allCounts.get(k) || 0) + 1)
+    if (sat(x, y) < 0.28) continue
+    const cur = buckets.get(k) || { k, n: 0, r: 0, g: 0, b: 0, s: 0 }
+    cur.n++; cur.r += r; cur.g += g; cur.b += b; cur.s += sat(x, y)
+    buckets.set(k, cur)
+  }
+  // Accent = most vibrant colour that is NOT the dominant background colour.
+  let modalKey = ''
+  let modalN = -1
+  allCounts.forEach((n, k) => { if (n > modalN) { modalN = n; modalKey = k } })
+  const palette = [...buckets.values()]
+    .filter((b2) => b2.k !== modalKey)
+    .sort((a, b2) => b2.n * (b2.s / b2.n) ** 2 - a.n * (a.s / a.n) ** 2)
+    .slice(0, 3)
+    .map((b2) => hexOf(b2.r / b2.n, b2.g / b2.n, b2.b / b2.n))
+
+  // Cell grid 12x8: average colour per cell
+  const CW = 12, CH = 8
+  const cell: [number, number, number][][] = []
+  for (let cy = 0; cy < CH; cy++) {
+    cell.push([])
+    for (let cx = 0; cx < CW; cx++) {
+      let r = 0, g = 0, b = 0, n = 0
+      for (let y = Math.floor(cy * H / CH); y < Math.floor((cy + 1) * H / CH); y++)
+        for (let x = Math.floor(cx * W / CW); x < Math.floor((cx + 1) * W / CW); x++) { const q = px(x, y); r += q[0]; g += q[1]; b += q[2]; n++ }
+      cell[cy].push([r / n, g / n, b / n])
+    }
+  }
+  const cellLum = (cx: number, cy: number) => { const q = cell[cy][cx]; return 0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2] }
+  const dist = (a: number[], b2: number[]) => Math.abs(a[0] - b2[0]) + Math.abs(a[1] - b2[1]) + Math.abs(a[2] - b2[2])
+
+  // Sidebar: left column consistently different from neighbouring column
+  let side = 0
+  for (let cy = 0; cy < CH; cy++) side += dist(cell[cy][0], cell[cy][6]) > 38 ? 1 : 0
+  const sidebar = side >= CH - 2
+
+  // Hero band: top rows uniform and distinct from the row below
+  const rowMean = (cy: number) => { let s = 0; for (let cx = 0; cx < CW; cx++) s += cellLum(cx, cy); return s / CW }
+  const rowStd = (cy: number) => { const m = rowMean(cy); let s = 0; for (let cx = 0; cx < CW; cx++) s += (cellLum(cx, cy) - m) ** 2; return Math.sqrt(s / CW) }
+  const hero = rowStd(0) < 16 && rowStd(1) < 22 && Math.abs(rowMean(1) - rowMean(3)) > 22
+
+  // List rows: several horizontal bands with low internal variance
+  let listRows = 0
+  for (let cy = 2; cy < CH; cy++) if (rowStd(cy) < 18 && Math.abs(rowMean(cy) - rowMean(cy - 1)) > 14) listRows++
+  const list = listRows >= 3
+
+  // Colourful blocks spread over the canvas -> grid/gallery feel
+  let colourCells = 0
+  for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CW; cx++) {
+    const q = cell[cy][cx]; const mx = Math.max(...q), mn = Math.min(...q)
+    if (mx > 0 && (mx - mn) / mx > 0.3) colourCells++
+  }
+  const grid = colourCells >= 30
+
+  // Centred content: non-background cells centred horizontally
+  const bg = cellLum(0, 0)
+  let minX = CW, maxX = -1
+  for (let cy = 0; cy < CH; cy++) for (let cx = 0; cx < CW; cx++) if (Math.abs(cellLum(cx, cy) - bg) > 28) { minX = Math.min(minX, cx); maxX = Math.max(maxX, cx) }
+  const centered = maxX >= 0 && (maxX - minX + 1) <= 8 && Math.abs((minX + maxX) / 2 - 5.5) < 1.5
+
+  const layout: ImageHint['layout'] = sidebar ? 'sidebar' : hero ? 'hero' : grid ? 'grid' : list ? 'list' : 'centered'
+  const label = 'screenshot: ' + (dark ? 'dark' : 'light') + ' · ' + (palette[0] || 'neutral') + ' accent · ' + layout + ' layout'
+  return { palette, dark, layout, sidebar, centered, grid, hero, list, label }
+}
+
+function linkArchetype(url: string): Archetype | null {
+  const u = ' ' + url.toLowerCase() + ' '
+  if (/dribbble|behance|awwwards|artstation|portfolio|photography/.test(u)) return 'portfolio'
+  if (/shopify|amazon|etsy|ebay|store|shop|boutique|cart/.test(u)) return 'shop'
+  if (/medium|substack|blog|magazine|journal|news/.test(u)) return 'editorial'
+  if (/menu|restaurant|cafe|bakery|food|dining/.test(u)) return 'menu'
+  if (/dashboard|analytics|app\.|platform|saas|admin/.test(u)) return 'saas'
+  if (/salon|booking|spa|clinic|gym/.test(u)) return 'booking'
+  if (/coursera|udemy|learn|academy|course/.test(u)) return 'learn'
+  return null
+}
+
+async function analyzeLink(urlRaw: string): Promise<ImageHint> {
+  const url = /^https?:\/\//i.test(urlRaw) ? urlRaw : 'https://' + urlRaw
+  let host = urlRaw
+  try { host = new URL(url).hostname.replace(/^www\./, '') } catch { /* keep raw */ }
+  const arch = linkArchetype(urlRaw)
+  let palette: string[] = []
+  try {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 2500)
+    const res = await fetch(url, { signal: ctrl.signal })
+    clearTimeout(timer)
+    if (res.ok) {
+      const htmlText = await res.text()
+      const m = htmlText.match(/theme-color"[^>]*content="([^"]+)"/i) || htmlText.match(/content="([^"]+)"[^>]*theme-color/i)
+      if (m && /^#[0-9a-f]{3,8}$/i.test(m[1].trim())) palette = [m[1].trim()]
+    }
+  } catch { /* most sites block scraping (CORS) — keyword cues still apply */ }
+  const label = host + (arch ? ' · ' + arch + ' cues' : ' · reference') + (palette[0] ? ' · theme ' + palette[0] : '')
+  return { palette, dark: false, layout: 'centered', sidebar: false, centered: false, grid: false, hero: false, list: false, label, archetype: arch }
 }
 
 /* ================= Prerequisite checklist engine ================= */
-function analyze(req: string, refCount: number): Brief {
+function analyze(req: string, refCount: number, hint?: ImageHint | null): Brief {
   const low = req.toLowerCase()
   const dims: DimCheck[] = []
   const isCatalog = /menu|restaurant|cafe|bakery|shop|store|ecommerce|e-commerce|catalog|food|ordering|delivery/.test(low)
@@ -313,7 +470,7 @@ function analyze(req: string, refCount: number): Brief {
   const pts = dims.reduce((s, d) => s + (d.status === 'confirmed' ? 1 : d.status === 'unclear' ? 0.4 : 0), 0)
   const score = Math.round((pts / total) * 100)
 
-  return { originalRequest: req, dims, vagueWords, typoWords: uniqTypo, questions, clientMessage, correctedPrompt, score, preview: buildPreview(req) }
+  return { originalRequest: req, dims, vagueWords, typoWords: uniqTypo, questions, clientMessage, correctedPrompt, score, preview: buildPreview(req, hint) }
 }
 
 /* ================= Icons ================= */
@@ -410,6 +567,8 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [tab, setTab] = useState<DimCheck['status'] | 'all'>('all')
   const [refs, setRefs] = useState<RefItem[]>([])
+  const [imageHint, setImageHint] = useState<ImageHint | null>(null)
+  const [linkHint, setLinkHint] = useState<ImageHint | null>(null)
   const [link, setLink] = useState('')
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState('')
@@ -423,7 +582,7 @@ export default function App() {
     if (!combined.trim()) return
     setLoading(true)
     setTimeout(() => {
-      setBrief(analyze(combined, refs.length || (link ? 1 : 0)))
+      setBrief(analyze(combined, refs.length || (link ? 1 : 0), imageHint || linkHint))
       setChecked({}); setTab('all'); setLoading(false)
     }, 450)
   }
@@ -465,15 +624,33 @@ export default function App() {
     if (!e.target.files) return
     Array.from(e.target.files).forEach((f) => {
       const reader = new FileReader()
-      reader.onload = () => setRefs((prev) => [...prev, { id: 'i' + Date.now() + Math.random(), name: f.name, type: 'image', data: reader.result as string }])
+      reader.onload = async () => {
+        const dataUrl = reader.result as string
+        const id = 'i' + Date.now() + Math.random()
+        setRefs((prev) => [...prev, { id, name: f.name, type: 'image', data: dataUrl }])
+        try {
+          const hint = await analyzeImageDataUrl(dataUrl)
+          setImageHint(hint)
+          setRefs((prev) => prev.map((r) => (r.id === id ? { ...r, note: hint.label } : r)))
+        } catch { /* image unreadable — thumbnail still kept */ }
+      }
       reader.readAsDataURL(f)
     })
     e.target.value = ''
   }
-  const addLink = () => {
-    if (!link.trim()) return
-    setRefs((prev) => [...prev, { id: 'l' + Date.now(), name: link.trim(), type: 'link', data: link.trim() }])
+  const addLink = async () => {
+    const raw = link.trim()
+    if (!raw) return
+    const id = 'l' + Date.now()
+    setRefs((prev) => [...prev, { id, name: raw, type: 'link', data: raw, note: 'reading…' }])
     setLink('')
+    try {
+      const hint = await analyzeLink(raw)
+      setLinkHint(hint)
+      setRefs((prev) => prev.map((r) => (r.id === id ? { ...r, note: hint.label } : r)))
+    } catch {
+      setRefs((prev) => prev.map((r) => (r.id === id ? { ...r, note: 'reference saved' } : r)))
+    }
   }
 
   /* X-ray: vague (amber) / typo (rose, wavy) / specific-confirmed (emerald) */
@@ -613,7 +790,7 @@ export default function App() {
                 {refs.map((r) => (
                   <span key={r.id} className="flex max-w-[240px] items-center gap-2 rounded-full border px-2.5 py-1 text-[12px] font-medium" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
                     {r.type === 'image' ? <img src={r.data} alt={r.name} className="h-5 w-5 rounded-full object-cover" /> : <Icon d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" cls="h-3.5 w-3.5 flex-shrink-0" />}
-                    <span className="truncate">{r.name}</span>
+                    <span className="truncate">{r.name}</span>{r.note && <span className="flex-shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{r.note}</span>}
                     <button onClick={() => setRefs((prev) => prev.filter((x) => x.id !== r.id))} className="opacity-40 hover:opacity-100" aria-label={'Remove ' + r.name}>✕</button>
                   </span>
                 ))}
@@ -663,7 +840,7 @@ export default function App() {
             } />
             {brief && pv ? (
               <>
-                <div ref={previewRef} className="overflow-hidden rounded-xl border shadow-lg" style={{ borderColor: 'var(--line)' }}>
+                <div ref={previewRef} className="overflow-hidden rounded-xl border shadow-lg" style={{ borderColor: 'var(--line)', ...(pv.accentHex ? { '--accent': pv.accentHex } : {}) } as CSSProperties}>
                   <div className="flex items-center gap-1.5 border-b px-3 py-2" style={{ background: 'var(--bg-2)', borderColor: 'var(--line)' }}>
                     <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /><span className="h-2.5 w-2.5 rounded-full bg-amber-400" /><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                     <span className="ml-2 flex-1 truncate rounded-md px-2.5 py-1 font-mono text-[11px]" style={{ background: 'var(--surface)', color: 'var(--muted)' }}>https://{pv.siteName.toLowerCase().replace(/[^a-z0-9]+/g, '')}.com</span>
@@ -1229,7 +1406,7 @@ export default function App() {
                   <span>Layout: <b style={{ color: 'var(--ink)' }}>{pv.archetype}</b> · Variant <b style={{ color: 'var(--ink)' }}>{'ABC'[pv.variant] || 'A'}</b></span>·
                   <span>Mode: <b style={{ color: 'var(--ink)' }}>{pv.theme}</b></span>·
                   <span>Accent: <b style={{ color: 'var(--ink)' }}>{pv.accentName}</b></span>·
-                  <span>References: <b style={{ color: 'var(--ink)' }}>{refs.length}</b></span>
+                  <span>References: <b style={{ color: 'var(--ink)' }}>{refs.length}</b></span>{pv.inspiredBy && <span>· Inspired by <b style={{ color: 'var(--ink)' }}>{pv.inspiredBy}</b></span>}
                 </div>
                 <div className="mt-2.5 flex flex-wrap items-center gap-2">
                   <button onClick={downloadPreview} className="btn-primary flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-wide">
