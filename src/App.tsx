@@ -765,7 +765,7 @@ const runAnalysis = (withAnswers = false) => {
     const blob = previewBlobRef.current
     if ('ClipboardItem' in window && navigator.clipboard?.write) {
       const pngSource = blob
-        ? Promise.resolve(blob)
+        ? blob
         : toBlob(node, { pixelRatio: 2, cacheBust: true }).then((b) => {
             if (!b) throw new Error('render failed')
             previewBlobRef.current = b
