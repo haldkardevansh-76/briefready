@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { toBlob, toPng } from 'html-to-image'
+import { toPng } from 'html-to-image'
 
 /* ================= Types ================= */
 interface DimCheck { key: string; label: string; status: 'confirmed' | 'unclear' | 'missing'; evidence?: string; question: string; priority: number }
@@ -667,24 +667,10 @@ export default function App() {
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [copied, setCopied] = useState('')
   const [inputError, setInputError] = useState('')
-  const [copyFailReason, setCopyFailReason] = useState('')
 
   const applyTheme = (id: string) => { setTheme(id); try { localStorage.setItem('br_theme', id) } catch { /* ignore */ } }
 
   const previewRef = useRef<HTMLDivElement>(null)
-  const previewBlobRef = useRef<Blob | null>(null)
-
-  /* Pre-render the preview image as soon as a brief exists (and on theme change),
-     so “Copy preview image” can write it synchronously inside the click gesture —
-     awaiting a fresh render first loses the browser's user-activation window. */
-  useEffect(() => {
-    if (!brief || !previewRef.current) return
-    let live = true
-    toBlob(previewRef.current, { pixelRatio: 2, cacheBust: true })
-      .then((b) => { if (live && b) previewBlobRef.current = b })
-      .catch(() => { /* download path will render on demand */ })
-    return () => { live = false }
-  }, [brief, theme])
 
   /* Minimum-detail gate: one letter / a few stray words are NOT a client brief.
    Analysis only runs on a real message (a sentence or two about the site).
@@ -704,9 +690,6 @@ const runAnalysis = (withAnswers = false) => {
   }
 
   const copy = (label: string, text: string) => { navigator.clipboard?.writeText(text); setCopied(label); setTimeout(() => setCopied(''), 1800) }
-  /* Mark the button state without touching the clipboard text — used for image
-     copies, where writing text after would overwrite the image we just put there. */
-  const markCopied = (label: string, ms = 2000) => { setCopied(label); setTimeout(() => setCopied(''), ms) }
 
   /* Demo chip: only paste the sample into the box — never auto-analyse.
      Nothing runs until the user presses Generate Brief. */
@@ -726,69 +709,6 @@ const runAnalysis = (withAnswers = false) => {
       copy('png', previewFileName())
     } catch { /* preview not ready yet */ }
   }
-  /* Best-effort legacy image copy: render to <img>, select it, execCommand('copy').
-     Unreliable across browsers, only used when the modern async API is unavailable. */
-  const legacyCopyImage = async (node: HTMLElement): Promise<boolean> => {
-    try {
-      const url = await toPng(node, { pixelRatio: 2, cacheBust: true })
-      const img = document.createElement('img')
-      img.src = url
-      img.style.cssText = 'position:fixed;opacity:0;pointer-events:none;left:0;top:0'
-      document.body.appendChild(img)
-      const sel = window.getSelection()
-      const range = document.createRange()
-      range.selectNode(img)
-      sel?.removeAllRanges()
-      sel?.addRange(range)
-      const ok = document.execCommand('copy')
-      sel?.removeAllRanges()
-      img.remove()
-      return ok
-    } catch { return false }
-  }
-
-  /* Clipboard copy is only truly reliable via the async ClipboardItem API, and that
-     API must be *invoked* (not awaited-to-completion) inside the click so the
-     browser's user-activation is preserved. We prefer the pre-rendered blob so the
-     write has nothing to wait on; we mark the button WITHOUT writing text so the
-     image we just copied is not clobbered. When everything is blocked (embedded
-     webviews, denied permissions, non-secure contexts) we say so, say WHY, and
-     download as the guaranteed fallback. */
-  const failCopy = (reason?: string) => {
-    markCopied('fail', 3200)
-    setCopyFailReason(reason || 'Clipboard image writes are blocked here.')
-    downloadPreview()
-  }
-  const copyPreviewImage = () => {
-    const node = previewRef.current
-    if (!node) return
-    const blob = previewBlobRef.current
-    if ('ClipboardItem' in window && navigator.clipboard?.write) {
-      const pngSource = blob
-        ? blob
-        : toBlob(node, { pixelRatio: 2, cacheBust: true }).then((b) => {
-            if (!b) throw new Error('render failed')
-            previewBlobRef.current = b
-            return b
-          })
-      navigator.clipboard.write([new ClipboardItem({ 'image/png': pngSource })])
-        .then(() => { setCopyFailReason(''); markCopied('img') })
-        .catch((err: unknown) => {
-          const msg = err instanceof DOMException ? err.message : String(err)
-          console.warn('[BriefReady] clipboard image write failed:', err)
-          legacyCopyImage(node).then((ok) => {
-            if (ok) { setCopyFailReason(''); markCopied('img') }
-            else failCopy('Browser refused the image write' + (msg ? ` (${msg})` : ''))
-          })
-        })
-      return
-    }
-    legacyCopyImage(node).then((ok) => {
-      if (ok) { setCopyFailReason(''); markCopied('img') }
-      else failCopy('This browser has no image-clipboard API')
-    })
-  }
-
   const processImageFiles = (files: File[] | FileList) => {
     Array.from(files).forEach((f) => {
       const reader = new FileReader()
@@ -1667,16 +1587,7 @@ const runAnalysis = (withAnswers = false) => {
                     <Icon d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" cls="h-3.5 w-3.5" />
                     {copied === 'png' ? 'Saved ✓' : 'Download preview PNG'}
                   </button>
-                  <button onClick={copyPreviewImage} title={copied === 'fail' ? copyFailReason : 'Copy the preview to your clipboard'}
-                    className="flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold" style={{ borderColor: copied === 'fail' ? '#f59e0b' : 'var(--line)', background: 'var(--surface)' }}>
-                    <Icon d="M8 5H6a2 2 0 00-2 2v12a2 2 0 00 2 2h10a2 2 0 00 2-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" cls="h-3.5 w-3.5" />
-                    {copied === 'img' ? 'Copied ✓ — paste it anywhere' : copied === 'fail' ? 'Clipboard blocked — PNG downloaded' : 'Copy preview image'}
-                  </button>
-                  {copied === 'fail' ? (
-                    <span className="text-[12px] font-semibold" style={{ color: 'var(--accent)' }}>{copyFailReason} A PNG was downloaded instead — attach that file.</span>
-                  ) : (
-                    <span className="text-[12px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
-                  )}
+                  <span className="text-[12px]" style={{ color: 'var(--muted)' }}>Attach the image to your questions / confirmation message to the client.</span>
                 </div>
               </>
             ) : (
