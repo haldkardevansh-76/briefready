@@ -657,6 +657,10 @@ export default function App() {
   const [answers, setAnswers] = useState('')
   const [brief, setBrief] = useState<Brief | null>(null)
   const [loading, setLoading] = useState(false)
+// @ts-ignore
+const [showEntrance, setShowEntrance] = useState(true)
+// @ts-ignore
+const [entranceCompleted, setEntranceCompleted] = useState(false)
   const [tab, setTab] = useState<DimCheck['status'] | 'all'>('all')
   const [refs, setRefs] = useState<RefItem[]>([])
   const [imageHint, setImageHint] = useState<ImageHint | null>(null)
